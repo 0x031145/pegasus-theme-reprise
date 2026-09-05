@@ -57,9 +57,10 @@ Item {
 
         ScriptAction {
             script: {
+                // Armed first: a throw in launch() would otherwise strand the overlay.
+                resetTimer.restart();
                 if (overlay.game)
                     overlay.game.launch();
-                resetTimer.restart();
             }
         }
     }

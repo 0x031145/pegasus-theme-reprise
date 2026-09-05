@@ -9,7 +9,7 @@ FocusScope {
     focus: true
 
     readonly property var currentGame: grid.currentIndex >= 0 && sorted.count > 0
-                                       ? sorted.get(grid.currentIndex) : null
+                                       ? sorted.get(grid.currentIndex).modelData : null
     readonly property real backdropBlur: 18
     readonly property real chromeScrim: 0
     readonly property real scrimTop: 0.58

@@ -10,7 +10,7 @@ FocusScope {
     focus: true
 
     readonly property var currentGame: recent.count > 0 && rail.currentIndex >= 0
-                                       ? recent.get(rail.currentIndex) : null
+                                       ? recent.get(rail.currentIndex).modelData : null
     readonly property real backdropBlur: 11
     readonly property real chromeScrim: 1.0
     readonly property real scrimTop: 0
