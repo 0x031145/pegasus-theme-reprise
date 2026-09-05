@@ -10,6 +10,7 @@ FocusScope {
 
     readonly property var currentGame: grid.currentIndex >= 0 && grid.count > 0
                                        ? activeCollection.games.get(grid.currentIndex) : null
+    readonly property bool ownsBackdrop: false
     readonly property real backdropBlur: 45
     readonly property real chromeScrim: 0
     readonly property real scrimTop: 0.84

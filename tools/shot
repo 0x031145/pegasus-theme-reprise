@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Renders the theme offscreen against the real library and saves a PNG.
+# Never touches the working tree: the theme is copied to a scratch dir and the
+# probe is injected into the copy.
+
+usage() {
+    cat <<'USAGE'
+usage: tools/shot [options]
+
+  -o, --out PATH      output PNG (default: shot.png in the scratch dir)
+  -t, --tab N         tab index to open before grabbing (0..4)
+  -s, --setup JS      QML run against `root` before grabbing
+  -d, --delay MS      wait before running setup (default 2500)
+  -w, --settle MS     wait between setup and the grab (default 900)
+      --size WxH      window size (default 1920x1080)
+      --keep          keep the scratch tree and print its path
+USAGE
+}
+
+scratch="${TMPDIR:-/tmp}/focus-shot.$$"
+out=""
+setup=""
+delay=2500
+settle=900
+size=1920x1080
+keep=0
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -o|--out)    out="$2"; shift 2;;
+        -t|--tab)    setup="${setup}root.goToTab($2);"; shift 2;;
+        -s|--setup)  setup="${setup}$2"; shift 2;;
+        -d|--delay)  delay="$2"; shift 2;;
+        -w|--settle) settle="$2"; shift 2;;
+        --size)      size="$2"; shift 2;;
+        --keep)      keep=1; shift;;
+        -h|--help)   usage; exit 0;;
+        *) echo "unknown option: $1" >&2; usage >&2; exit 2;;
+    esac
+done
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[[ -n "$out" ]] || out="$scratch/shot.png"
+mkdir -p "$(dirname "$out")"
+out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
+
+theme="$scratch/config/pegasus-frontend/themes/focus"
+mkdir -p "$theme" "$scratch/config/pegasus-frontend"
+tar -C "$repo" --exclude=.git --exclude=tools -cf - . | tar -C "$theme" -xf -
+
+# Copies, never links: Pegasus must not write to the real stats database.
+cp /home/yasso/.config/pegasus-frontend/game_dirs.txt "$scratch/config/pegasus-frontend/"
+cp /home/yasso/.config/pegasus-frontend/favorites.txt "$scratch/config/pegasus-frontend/"
+cp /home/yasso/.config/pegasus-frontend/stats.db* "$scratch/config/pegasus-frontend/" 2>/dev/null || true
+sed -e 's#^general.fullscreen:.*#general.fullscreen: false#' \
+    /home/yasso/.config/pegasus-frontend/settings.txt \
+    > "$scratch/config/pegasus-frontend/settings.txt"
+
+python3 - "$theme/theme.qml" "$delay" "$settle" "$out" "$setup" "${size%x*}" "${size#*x}" <<'PY'
+import sys
+path, delay, settle, out, setup, w, h = sys.argv[1:8]
+src = open(path).read()
+probe = """
+    Component.onCompleted: {
+        var win = root.Window.window;
+        if (win) {
+            win.visibility = Window.Windowed;
+            win.width = %s;
+            win.height = %s;
+        }
+    }
+    Timer {
+        running: true
+        interval: %s
+        onTriggered: {
+            %s
+            probeSettle.restart();
+        }
+    }
+    Timer {
+        id: probeSettle
+        interval: %s
+        onTriggered: root.grabToImage(function(res) {
+            console.log("probe: " + (res.saveToFile("%s") ? "saved" : "FAILED") + " " + root.width + "x" + root.height);
+            Qt.quit();
+        })
+    }
+""" % (w, h, delay, setup, settle, out)
+src = src.replace('import QtQuick 2.15', 'import QtQuick 2.15\nimport QtQuick.Window 2.15', 1)
+cut = src.rstrip().rfind('}')
+open(path, 'w').write(src[:cut] + probe + src[cut:])
+PY
+
+log="$scratch/run.log"
+# Pegasus segfaults in teardown after Qt.quit(); the PNG is already written.
+(
+XDG_CONFIG_HOME="$scratch/config" \
+QT_QPA_PLATFORM="offscreen" \
+    timeout -s KILL 90 pegasus-fe >"$log" 2>&1 || true
+) 2>/dev/null
+
+grep -E '^(probe:|\[e\]|.*\.qml:[0-9]+)' "$log" || true
+
+if [[ -f "$out" ]]; then
+    echo "wrote $out"
+else
+    echo "NO IMAGE — tail of $log:" >&2
+    tail -30 "$log" >&2
+    keep=1
+fi
+
+if [[ $keep -eq 1 ]]; then
+    echo "scratch kept: $scratch"
+else
+    rm -rf "$scratch"
+fi

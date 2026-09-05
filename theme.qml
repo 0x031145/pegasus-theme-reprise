@@ -49,6 +49,7 @@ FocusScope {
     }
 
     property bool launching: false
+    readonly property bool pageOwnsBackdrop: activePage ? activePage.ownsBackdrop : false
 
     property real scrimTop: activePage ? activePage.scrimTop : 0
     property real scrimMid: activePage ? activePage.scrimMid : 0
@@ -67,7 +68,7 @@ FocusScope {
         anchors.fill: parent
         source: root.focusedGame ? root.focusedGame.assets.background : ""
         blurRadius: root.activePage ? root.activePage.backdropBlur : 18
-        opacity: (root.launching || root.detailOpen) ? 0.0 : 1.0
+        opacity: (root.launching || root.detailOpen || root.pageOwnsBackdrop) ? 0.0 : 1.0
         visible: opacity > 0.01
 
         Behavior on blurRadius {

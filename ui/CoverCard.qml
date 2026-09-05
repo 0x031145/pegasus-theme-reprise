@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtGraphicalEffects 1.15
 import "../core"
 
 Item {
@@ -11,25 +12,37 @@ Item {
     property real selectedScale: 1.05
     property real idleScale: 1.0
     property bool showHeart: true
+    property int focusOrigin: Item.Center
+    property int focusDuration: Theme.durBase
 
     Item {
+        id: body
+
         anchors.fill: parent
+        transformOrigin: root.focusOrigin
         opacity: root.selected ? 1.0 : Theme.idleOpacity
         scale: root.selected ? root.selectedScale : root.idleScale
 
         Behavior on opacity {
-            NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
+            NumberAnimation { duration: root.focusDuration; easing.type: Easing.OutQuint }
         }
         Behavior on scale {
-            NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
+            NumberAnimation { duration: root.focusDuration; easing.type: Easing.OutQuint }
         }
 
-        Rectangle {
+        // clip:true would square the corners off — it ignores radius.
+        Item {
+            id: art
+
             anchors.fill: parent
-            radius: root.cornerRadius
-            color: Theme.cardBase
-            clip: true
-            antialiasing: true
+            layer.enabled: true
+            layer.smooth: true
+            layer.effect: OpacityMask { maskSource: artMask }
+
+            Rectangle {
+                anchors.fill: parent
+                color: Theme.cardBase
+            }
 
             Image {
                 anchors.fill: parent
@@ -38,38 +51,48 @@ Item {
                 asynchronous: true
                 mipmap: true
             }
+        }
 
-            Loader {
-                active: root.showHeart && root.game !== null && root.game.favorite
-                width: Theme.dp(24)
-                height: Theme.dp(24)
-                anchors.top: parent.top
-                anchors.right: parent.right
-                anchors.margins: Theme.dp(12)
+        Rectangle {
+            id: artMask
 
-                sourceComponent: Canvas {
-                    onPaint: {
-                        var ctx = getContext("2d");
-                        ctx.reset();
-                        var s = width / 24;
-                        ctx.fillStyle = "#ffffff";
-                        ctx.strokeStyle = Qt.rgba(0, 0, 0, 0.45);
-                        ctx.lineWidth = 1.6 * s;
-                        ctx.beginPath();
-                        ctx.moveTo(12 * s, 21 * s);
-                        ctx.bezierCurveTo(12 * s, 21 * s, 4 * s, 16 * s, 4 * s, 10.8 * s);
-                        ctx.bezierCurveTo(4 * s, 7.4 * s, 9 * s, 5.6 * s, 12 * s, 8 * s);
-                        ctx.bezierCurveTo(15 * s, 5.6 * s, 20 * s, 7.4 * s, 20 * s, 10.8 * s);
-                        ctx.bezierCurveTo(20 * s, 16 * s, 12 * s, 21 * s, 12 * s, 21 * s);
-                        ctx.closePath();
-                        ctx.fill();
-                        ctx.stroke();
-                    }
+            anchors.fill: art
+            radius: root.cornerRadius
+            color: "white"
+            antialiasing: true
+            visible: false
+        }
+
+        Loader {
+            active: root.showHeart && root.game !== null && root.game.favorite
+            width: Theme.dp(24)
+            height: Theme.dp(24)
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: Theme.dp(12)
+
+            sourceComponent: Canvas {
+                onPaint: {
+                    var ctx = getContext("2d");
+                    ctx.reset();
+                    var s = width / 24;
+                    ctx.fillStyle = "#ffffff";
+                    ctx.strokeStyle = Qt.rgba(0, 0, 0, 0.45);
+                    ctx.lineWidth = 1.6 * s;
+                    ctx.beginPath();
+                    ctx.moveTo(12 * s, 21 * s);
+                    ctx.bezierCurveTo(12 * s, 21 * s, 4 * s, 16 * s, 4 * s, 10.8 * s);
+                    ctx.bezierCurveTo(4 * s, 7.4 * s, 9 * s, 5.6 * s, 12 * s, 8 * s);
+                    ctx.bezierCurveTo(15 * s, 5.6 * s, 20 * s, 7.4 * s, 20 * s, 10.8 * s);
+                    ctx.bezierCurveTo(20 * s, 16 * s, 12 * s, 21 * s, 12 * s, 21 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
                 }
             }
         }
 
-        // Outside the clipped rectangle, so the halo is not cut off.
+        // Outside the masked item, so the halo is not cut off.
         Loader {
             anchors.fill: parent
             active: root.selected

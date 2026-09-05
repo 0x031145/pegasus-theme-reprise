@@ -14,6 +14,8 @@ Item {
         anchors.left: parent.left
         anchors.leftMargin: Theme.dp(Theme.edgeMargin)
         anchors.verticalCenter: parent.verticalCenter
+        // The canvas centres the whole tab item — label, 8px gap and 3px bar.
+        anchors.verticalCenterOffset: -Math.round(Theme.dp(11) / 2)
         spacing: Theme.dp(44)
 
         Repeater {
