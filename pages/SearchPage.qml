@@ -403,7 +403,7 @@ FocusScope {
                 page.query = page.query.slice(0, -1);
                 return;
             }
-            if (api.keys.isFilters(event) || api.keys.isCancel(event)) {
+            if (!event.isAutoRepeat && (api.keys.isFilters(event) || api.keys.isCancel(event))) {
                 event.accepted = true;
                 api.keys.isCancel(event) ? Sound.cancel() : Sound.panel();
                 page.keyboardOpen = false;
@@ -421,7 +421,7 @@ FocusScope {
             return;
         }
 
-        if (api.keys.isFilters(event)) {
+        if (!event.isAutoRepeat && api.keys.isFilters(event)) {
             event.accepted = true;
             Sound.panel();
             page.keyboardOpen = true;

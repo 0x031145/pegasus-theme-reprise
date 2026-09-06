@@ -92,6 +92,8 @@ FocusScope {
     }
 
     Keys.onPressed: {
+        if (event.isAutoRepeat)
+            return;
         if (api.keys.isFilters(event)) {
             event.accepted = true;
             toggleFavourite();

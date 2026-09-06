@@ -175,6 +175,8 @@ FocusScope {
             }
 
             Keys.onPressed: {
+                if (event.isAutoRepeat)
+                    return;
                 if (api.keys.isAccept(event)) {
                     event.accepted = true;
                     if (chipBar.index === 0)
@@ -212,6 +214,8 @@ FocusScope {
         selectionActive: !chipBar.activeFocus
 
         Keys.onPressed: {
+            if (event.isAutoRepeat)
+                return;
             if (api.keys.isFilters(event)) {
                 event.accepted = true;
                 page.cycleSort(1);
