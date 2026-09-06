@@ -17,6 +17,7 @@ FocusScope {
     readonly property real scrimMid: 0.74
     readonly property real scrimBottom: 0.95
     readonly property Item focusedArtItem: grid.focusedArtItem
+    readonly property Item menuAnchor: chipBar.activeFocus ? null : grid.focusedArtItem
 
     readonly property var hints: chipBar.activeFocus
         ? [ { glyph: "A", label: "Change" },
@@ -196,12 +197,12 @@ FocusScope {
         id: grid
 
         anchors.top: header.bottom
-        anchors.topMargin: Theme.dp(34)
+        anchors.topMargin: Theme.dp(34) - grid.inset
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: page.gridMargin
-        anchors.rightMargin: page.gridMargin
+        anchors.leftMargin: page.gridMargin - grid.inset
+        anchors.rightMargin: page.gridMargin - grid.inset
 
         focus: true
         model: sorted

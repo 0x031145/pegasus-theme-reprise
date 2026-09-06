@@ -5,7 +5,7 @@ Rectangle {
     id: root
 
     property string label: "Play"
-    // "play" | "info" | ""
+    // "play" | "info" | "library" | ""
     property string icon: "play"
     property bool ghost: false
     property bool focused: false
@@ -83,6 +83,24 @@ Rectangle {
                 ctx.beginPath();
                 ctx.arc(12 * s, 7.6 * s, 1.3 * s, 0, Math.PI * 2);
                 ctx.fill();
+            }
+        }
+
+        Canvas {
+            visible: root.icon === "library"
+            width: Theme.dp(24); height: Theme.dp(24)
+            anchors.verticalCenter: parent.verticalCenter
+            onPaint: {
+                var ctx = getContext("2d");
+                ctx.reset();
+                var s = width / 24;
+                ctx.fillStyle = root.ink;
+                var cells = [[2, 2], [13, 2], [2, 13], [13, 13]];
+                for (var i = 0; i < cells.length; i++) {
+                    ctx.beginPath();
+                    ctx.roundedRect(cells[i][0] * s, cells[i][1] * s, 9 * s, 9 * s, 2 * s, 2 * s);
+                    ctx.fill();
+                }
             }
         }
 

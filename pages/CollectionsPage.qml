@@ -17,6 +17,7 @@ FocusScope {
     readonly property real scrimMid: 0.90
     readonly property real scrimBottom: 0.98
     readonly property Item focusedArtItem: grid.focusedArtItem
+    readonly property Item menuAnchor: page.spineFocused ? null : grid.focusedArtItem
 
     readonly property var hints: [
         { glyph: "A", label: "Launch" },
@@ -185,10 +186,10 @@ FocusScope {
 
             anchors.top: parent.top
             anchors.bottom: focusedBlock.top
-            anchors.bottomMargin: Theme.dp(30)
+            anchors.bottomMargin: Theme.dp(30) - grid.inset
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: page.gridMargin
+            anchors.leftMargin: page.gridMargin - grid.inset
 
             focus: true
             model: page.activeCollection ? page.activeCollection.games : null
@@ -198,7 +199,7 @@ FocusScope {
             selectionActive: !page.spineFocused
             escapesLeft: true
 
-            topMargin: Math.max(0, (height - contentHeight) / 2)
+            topMargin: Math.max(inset, (height - contentHeight) / 2)
 
             Keys.onPressed: {
                 if (event.key === Qt.Key_Left && !page.spineFocused) {

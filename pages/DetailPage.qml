@@ -242,7 +242,8 @@ FocusScope {
                     id: actions
                     anchors.top: heroLogo.bottom
                     anchors.topMargin: Theme.dp(34)
-                    spacing: Theme.dp(20)
+                    // Clears the focused pill's ring, which reaches 20 past its edge.
+                    spacing: Theme.dp(36)
 
                     readonly property bool active: page.section === 0 && !page.lightbox
 
@@ -530,18 +531,57 @@ FocusScope {
             NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
         }
 
-        Image {
+        Item {
+            id: lightStage
+
             anchors.fill: parent
             anchors.margins: Theme.dp(48)
             anchors.bottomMargin: Theme.dp(96)
-            source: page.lightbox && page.screenshots.length > 0 ? page.screenshots[page.shotIndex] : ""
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            mipmap: true
+            clip: true
             scale: page.lightbox ? 1.0 : 0.96
+
+            readonly property real pitch: width + Theme.dp(64)
 
             Behavior on scale {
                 NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic }
+            }
+
+            Item {
+                id: lightStrip
+
+                width: parent.width
+                height: parent.height
+                x: -page.shotIndex * lightStage.pitch
+
+                Behavior on x {
+                    // Off while closed: opening lands on the shot, it does not slide to it.
+                    enabled: page.lightbox
+                    NumberAnimation { duration: Theme.durView; easing.type: Easing.OutCubic }
+                }
+
+                // Three slots keyed by residue, as the home logos are: the slot that
+                // just left the screen picks up the shot two steps ahead.
+                Repeater {
+                    model: 3
+
+                    Image {
+                        readonly property int base: page.shotIndex - 1
+                        readonly property int at: base + (((index - base) % 3) + 3) % 3
+
+                        x: at * lightStage.pitch
+                        width: lightStage.width
+                        height: lightStage.height
+                        source: at >= 0 && at < page.screenshots.length ? page.screenshots[at] : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        mipmap: true
+                        opacity: at === page.shotIndex ? 1.0 : 0.4
+
+                        Behavior on opacity {
+                            NumberAnimation { duration: Theme.durView; easing.type: Easing.OutCubic }
+                        }
+                    }
+                }
             }
         }
 

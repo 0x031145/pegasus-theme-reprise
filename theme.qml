@@ -18,6 +18,7 @@ FocusScope {
     property var activePage: null
     readonly property var focusedGame: detailOpen ? detailGame
                                                   : (activePage ? activePage.currentGame : null)
+    readonly property bool menuOpen: contextMenu.open
 
     Binding {
         target: Theme
@@ -55,6 +56,36 @@ FocusScope {
         Sound.enter();
         Sound.launch();
         launchOverlay.begin(game, artItem);
+    }
+
+    function openMenu(game, anchor) {
+        if (!game || !anchor)
+            return;
+        Sound.panel();
+        contextMenu.show(game, anchor);
+    }
+
+    // A page that keeps a removed favourite in place does the flip itself.
+    function toggleFavourite(game) {
+        if (activePage && activePage.toggleFavourite) {
+            activePage.toggleFavourite();
+            return;
+        }
+        game.favorite = !game.favorite;
+        Sound.favourite(game.favorite);
+    }
+
+    // A launches on release; a hold this long opens the game menu instead.
+    property bool acceptHeld: false
+    readonly property Timer holdTimer: Timer {
+        interval: 450
+        onTriggered: {
+            var p = root.activePage;
+            if (!p || !p.menuAnchor)
+                return;
+            root.acceptHeld = false;
+            root.openMenu(p.currentGame, p.menuAnchor);
+        }
     }
 
     property bool launching: false
@@ -263,16 +294,26 @@ FocusScope {
                         if (isActive && item)
                             root.activePage = item;
                     }
-                    onIsActiveChanged: publish()
+                    onIsActiveChanged: {
+                        publish();
+                        if (!isActive && item && item.leave)
+                            item.leave();
+                    }
                     onLoaded: {
                         activated = true;
                         publish();
+                        if ("menuOpen" in item)
+                            item.menuOpen = Qt.binding(function() { return root.menuOpen; });
                     }
 
                     Connections {
                         target: pageLoader.item
                         ignoreUnknownSignals: true
                         function onDetailRequested(game) { root.openDetail(game); }
+                        function onTabRequested(index) {
+                            Sound.enter();
+                            root.goToTab(index);
+                        }
                     }
                 }
             }
@@ -283,7 +324,19 @@ FocusScope {
             anchors.bottom: parent.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            hints: root.activePage ? root.activePage.hints : []
+            hints: root.menuOpen ? contextMenu.hints : (root.activePage ? root.activePage.hints : [])
+        }
+    }
+
+    ContextMenu {
+        id: contextMenu
+        anchors.fill: parent
+        onPlayRequested: root.launchGame(game, art)
+        onDetailRequested: root.openDetail(game)
+        onFavouriteRequested: root.toggleFavourite(game)
+        onClosed: {
+            if (root.activePage)
+                root.activePage.forceActiveFocus();
         }
     }
 
@@ -321,7 +374,12 @@ FocusScope {
     LaunchOverlay {
         id: launchOverlay
         anchors.fill: parent
-        onFinished: root.launching = false
+        onFinished: {
+            root.launching = false;
+            // The overlay's snapshot has let go of the page by now, so a prune is safe.
+            if (root.activePage && root.activePage.leave)
+                root.activePage.leave();
+        }
     }
 
     Keys.onPressed: {
@@ -346,8 +404,8 @@ FocusScope {
         }
         if (api.keys.isAccept(event)) {
             event.accepted = true;
-            if (root.activePage)
-                launchGame(root.activePage.currentGame, root.activePage.focusedArtItem);
+            root.acceptHeld = true;
+            holdTimer.restart();
             return;
         }
         if (api.keys.isDetails(event)) {
@@ -362,5 +420,17 @@ FocusScope {
             goToTab(0);
             return;
         }
+    }
+
+    Keys.onReleased: {
+        // Pegasus repeats a held button as release/press pairs flagged auto-repeat.
+        if (event.isAutoRepeat || !api.keys.isAccept(event) || !root.acceptHeld)
+            return;
+        event.accepted = true;
+        root.acceptHeld = false;
+        holdTimer.stop();
+        if (root.launching || root.detailOpen || root.menuOpen || !root.activePage)
+            return;
+        launchGame(root.activePage.currentGame, root.activePage.focusedArtItem);
     }
 }

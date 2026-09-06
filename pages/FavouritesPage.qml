@@ -18,11 +18,12 @@ FocusScope {
     readonly property real scrimMid: 0.82
     readonly property real scrimBottom: 0.96
     readonly property Item focusedArtItem: row.currentItem ? row.currentItem.artItem : null
+    readonly property Item menuAnchor: focusedArtItem
 
     readonly property var hints: [
         { glyph: "A", label: "Launch" },
         { glyph: "X", label: "Details" },
-        { glyph: "Y", label: "Remove from favourites" },
+        { glyph: "Y", label: currentGame && !currentGame.favorite ? "Add to favourites" : "Remove from favourites" },
         { glyph: "LB RB", label: "Tabs" }
     ]
 
@@ -31,18 +32,45 @@ FocusScope {
     readonly property real idleScale: 304 / 336
 
     property int totalSeconds: 0
+    property int totalCount: 0
+    // Source rows of games removed here: they stay in the row, hollow, until the
+    // page is left, so a slip of Y can be undone in place.
+    property var pinned: []
 
     function refreshTotal() {
-        var seconds = 0;
-        for (var i = 0; i < favourites.count; i++)
-            seconds += favourites.get(i).playTime;
+        var seconds = 0, n = 0;
+        for (var i = 0; i < favourites.count; i++) {
+            var g = favourites.get(i);
+            if (!g.favorite)
+                continue;
+            seconds += g.playTime;
+            n++;
+        }
         totalSeconds = seconds;
+        totalCount = n;
+    }
+
+    function toggleFavourite() {
+        var g = currentGame;
+        if (!g)
+            return;
+        if (g.favorite)
+            pinned = pinned.concat([favourites.mapToSource(row.currentIndex)]);
+        g.favorite = !g.favorite;
+        Sound.favourite(g.favorite);
+        refreshTotal();
+    }
+
+    // Called by the shell when the tab is left or a game is launched.
+    function leave() {
+        if (pinned.length > 0)
+            pinned = [];
     }
 
     SortFilterProxyModel {
         id: favourites
         sourceModel: api.allGames
-        filters: ValueFilter { roleName: "favorite"; value: true }
+        filters: ExpressionFilter { expression: model.favorite || page.pinned.indexOf(index) !== -1 }
         sorters: RoleSorter { roleName: "playTime"; sortOrder: Qt.DescendingOrder }
         onCountChanged: page.refreshTotal()
     }
@@ -74,7 +102,7 @@ FocusScope {
             anchors.left: headTitle.right
             anchors.leftMargin: Theme.dp(20)
             anchors.baseline: headTitle.baseline
-            text: favourites.count + (favourites.count === 1 ? " game · " : " games · ")
+            text: page.totalCount + (page.totalCount === 1 ? " game · " : " games · ")
                   + Format.totalPlayTime(page.totalSeconds)
             color: Theme.textMuted
             font.family: Theme.sans
@@ -138,6 +166,7 @@ FocusScope {
             id: card
 
             readonly property bool selected: ListView.isCurrentItem
+            readonly property bool hollow: !model.favorite
             property alias artItem: art
 
             width: page.cellWidth
@@ -158,6 +187,51 @@ FocusScope {
                     idleScale: page.idleScale
                     cornerRadius: Theme.dp(14)
                     showHeart: false
+
+                    Item {
+                        anchors.fill: parent
+                        transformOrigin: Item.Center
+                        scale: card.selected ? 1.0 : page.idleScale
+                        opacity: card.hollow ? 1.0 : 0.0
+                        visible: opacity > 0.01
+
+                        Behavior on scale {
+                            NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
+                        }
+                        Behavior on opacity {
+                            NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.dp(14)
+                            color: Qt.rgba(0.055, 0.059, 0.075, 0.62)
+                        }
+
+                        Canvas {
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: Theme.dp(16)
+                            width: Theme.dp(30)
+                            height: Theme.dp(30)
+                            onPaint: {
+                                var ctx = getContext("2d");
+                                ctx.reset();
+                                var s = width / 24;
+                                ctx.strokeStyle = "#ffffff";
+                                ctx.lineWidth = 2 * s;
+                                ctx.lineJoin = "round";
+                                ctx.beginPath();
+                                ctx.moveTo(12 * s, 20 * s);
+                                ctx.bezierCurveTo(12 * s, 20 * s, 4.5 * s, 15.3 * s, 4.5 * s, 10.4 * s);
+                                ctx.bezierCurveTo(4.5 * s, 7.2 * s, 9.2 * s, 5.4 * s, 12 * s, 7.6 * s);
+                                ctx.bezierCurveTo(14.8 * s, 5.4 * s, 19.5 * s, 7.2 * s, 19.5 * s, 10.4 * s);
+                                ctx.bezierCurveTo(19.5 * s, 15.3 * s, 12 * s, 20 * s, 12 * s, 20 * s);
+                                ctx.closePath();
+                                ctx.stroke();
+                            }
+                        }
+                    }
                 }
 
                 Text {
@@ -165,7 +239,7 @@ FocusScope {
                     width: page.cellWidth
                     horizontalAlignment: Text.AlignHCenter
                     text: model.title
-                    color: card.selected ? Theme.text : Theme.textSecondary
+                    color: card.hollow ? Theme.textMuted : card.selected ? Theme.text : Theme.textSecondary
                     font.family: Theme.sans
                     font.weight: card.selected ? Font.DemiBold : Font.Medium
                     font.pixelSize: Theme.dp(card.selected ? 27 : 24)
@@ -174,8 +248,10 @@ FocusScope {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Format.playTime(model.playTime)
-                          + (card.selected && model.playCount > 0 ? " · " + Format.sessions(model.playCount) : "")
+                    text: card.hollow
+                          ? "Removed · Y puts it back"
+                          : Format.playTime(model.playTime)
+                            + (card.selected && model.playCount > 0 ? " · " + Format.sessions(model.playCount) : "")
                     color: card.selected ? Theme.textSecondary : Theme.textMuted
                     font.family: Theme.sans
                     font.pixelSize: Theme.dp(21)
@@ -198,10 +274,7 @@ FocusScope {
         Keys.onPressed: {
             if (api.keys.isFilters(event)) {
                 event.accepted = true;
-                if (page.currentGame) {
-                    Sound.favourite(false);
-                    page.currentGame.favorite = false;
-                }
+                page.toggleFavourite();
                 return;
             }
         }

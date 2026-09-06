@@ -15,6 +15,9 @@ usage: tools/shot [options]
   -k, --keys LIST     key presses to inject after setup, 70 ms apart, e.g.
                       "Right Right Up E"; every sound that fires is logged.
                       Names: Left Right Up Down Return Esc I F Q E PgUp PgDown
+                      Hold presses A without releasing, Wait idles one beat and
+                      Release lets go (only once the menu is open, else it
+                      would launch): "Hold Wait Wait Wait Wait Wait Wait Wait Release"
   -d, --delay MS      wait before running setup (default 2500)
   -w, --settle MS     wait between setup and the grab (default 900)
       --size WxH      window size (default 1920x1080)
@@ -81,9 +84,18 @@ if keys:
                 if (probeQueue.length === 0) { probeTimer.stop(); probeSettle.restart(); return; }
                 var k = probeQueue.shift();
                 var p = root.activePage;
-                var safe = !root.detailOpen && p && (p.keyboardOpen === true
-                           || (p.hints.length > 0 && p.hints[0].label === "Change"));
+                var safe = (root.menuOpen && contextMenu.index > 0)
+                           || (!root.detailOpen && p && (p.keyboardOpen === true
+                               || (p.hints.length > 0 && p.hints[0].label === "Change")));
                 if (k === "Return" && !safe) { console.log("probe: skipped Return, it would launch"); return; }
+                if (k === "Wait") return;
+                if (k === "Hold") { console.log("key Hold"); probeEv.keyPress(Qt.Key_Return, 0, -1); return; }
+                if (k === "Release") {
+                    if (!root.menuOpen) { console.log("probe: skipped Release, it would launch"); return; }
+                    console.log("key Release");
+                    probeEv.keyRelease(Qt.Key_Return, 0, -1);
+                    return;
+                }
                 if (probeKeys[k] === undefined) { console.log("probe: unknown key " + k); return; }
                 console.log("key " + k);
                 probeEv.keyClick(probeKeys[k], 0, -1);

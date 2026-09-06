@@ -18,6 +18,8 @@ FocusScope {
     readonly property real scrimMid: 0.92
     readonly property real scrimBottom: 0.98
     readonly property Item focusedArtItem: results.currentItem ? results.currentItem.artItem : null
+    // The whole row, so the menu lands in the pane beside it rather than over the title.
+    readonly property Item menuAnchor: keyboardOpen ? null : results.currentItem
 
     readonly property var hints: keyboardOpen
         ? [ { glyph: "A", label: "Type" },

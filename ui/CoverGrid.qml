@@ -11,8 +11,15 @@ GridView {
     property bool escapesLeft: false
     readonly property real coverWidth: cellWidth - gap
     readonly property Item focusedArtItem: currentItem ? currentItem.artItem : null
+    // Room inside the clip for the focused cover's ring and its 5% growth; callers
+    // widen their anchors by this so the cells stay put.
+    readonly property real inset: Theme.dp(12)
 
     cellHeight: coverWidth * 1.5 + gap
+    topMargin: inset
+    bottomMargin: inset
+    leftMargin: inset
+    rightMargin: inset
     interactive: false
     // Built-in navigation accepts Up on the top row without moving, swallowing it.
     keyNavigationEnabled: false
@@ -26,19 +33,19 @@ GridView {
         scroller.stop();
         if (height <= 0 || cellHeight <= 0)
             return;
-        if (contentHeight <= height) {
+        if (contentHeight + topMargin + bottomMargin <= height) {
             // A Flickable whose content fits rests at -topMargin, not 0.
             contentY = -topMargin;
             return;
         }
         var rowTop = Math.floor(currentIndex / columns) * cellHeight;
         var target = contentY;
-        if (rowTop < contentY)
-            target = rowTop;
-        else if (rowTop + cellHeight > contentY + height)
-            target = rowTop + cellHeight - height;
-        var maxY = Math.max(0, contentHeight - height);
-        contentY = Math.max(0, Math.min(target, maxY));
+        if (rowTop - inset < contentY)
+            target = rowTop - inset;
+        else if (rowTop + cellHeight + inset > contentY + height)
+            target = rowTop + cellHeight + inset - height;
+        var maxY = contentHeight - height + bottomMargin;
+        contentY = Math.max(-topMargin, Math.min(target, maxY));
     }
 
     // Setting currentIndex moves contentY synchronously, past any Behavior —

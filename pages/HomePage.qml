@@ -10,6 +10,7 @@ FocusScope {
     focus: true
 
     signal detailRequested(var game)
+    signal tabRequested(int index)
 
     readonly property var currentGame: recent.count > 0 && rail.currentIndex >= 0
                                        ? recent.get(rail.currentIndex).modelData : null
@@ -21,18 +22,34 @@ FocusScope {
     readonly property real scrimMid: 0
     readonly property real scrimBottom: 0
     readonly property Item focusedArtItem: rail.currentItem ? rail.currentItem.artItem : null
+    readonly property Item menuAnchor: rail.activeFocus && !tileSelected ? focusedArtItem : null
+    // Set by the shell; the rail keeps its ring lit while the menu holds focus.
+    property bool menuOpen: false
 
-    readonly property var hints: heroActions.activeFocus
-        ? [ { glyph: "A", label: heroActions.index === 0 ? playLabel : "Details" },
-            { glyph: "B", label: "Back to games" },
-            { glyph: "dpad", label: "Navigate" },
-            { glyph: "LB RB", label: "Tabs" } ]
-        : [ { glyph: "A", label: playLabel },
-            { glyph: "X", label: "Details" },
-            { glyph: "LB RB", label: "Tabs" },
-            { glyph: "dpad", label: "Navigate" } ]
+    // The Library tile sits past the last card. The rail's index stays where it
+    // was, so the hero art behind the Library hero is the last game's.
+    property bool tileSelected: false
+    readonly property int focusIndex: tileSelected ? recent.count : rail.currentIndex
+
+    readonly property var hints: {
+        var out = [];
+        if (tileSelected) {
+            out.push({ glyph: "A", label: "Open library" });
+        } else {
+            out.push({ glyph: "A", label: heroActions.activeFocus && heroActions.index === 1 ? "Details" : playLabel });
+            if (!heroActions.activeFocus)
+                out.push({ glyph: "X", label: "Details" });
+            out.push({ glyph: "Y", label: favouriteLabel });
+        }
+        if (heroActions.activeFocus)
+            out.push({ glyph: "B", label: "Back to games" });
+        out.push({ glyph: "LB RB", label: "Tabs" });
+        out.push({ glyph: "dpad", label: "Navigate" });
+        return out;
+    }
 
     readonly property string playLabel: currentGame && currentGame.playTime > 0 ? "Continue" : "Play"
+    readonly property string favouriteLabel: currentGame && currentGame.favorite ? "Remove from favourites" : "Add to favourites"
 
     readonly property real bandHeight: Theme.dp(Theme.heroBand)
     readonly property real railGapTop: Theme.dp(28)
@@ -44,6 +61,42 @@ FocusScope {
     readonly property real railGap: Theme.dp(24)
     readonly property real spread: (cellSize - slotSize) / 2
     readonly property real idleScale: 176 / 240
+
+    property int libraryCount: 0
+    property int librarySeconds: 0
+
+    function refreshLibraryStats() {
+        var seconds = 0;
+        for (var i = 0; i < api.allGames.count; i++)
+            seconds += api.allGames.get(i).playTime;
+        libraryCount = api.allGames.count;
+        librarySeconds = seconds;
+    }
+
+    function toggleFavourite() {
+        if (!currentGame || tileSelected) {
+            Sound.edge();
+            return;
+        }
+        currentGame.favorite = !currentGame.favorite;
+        Sound.favourite(currentGame.favorite);
+    }
+
+    Component.onCompleted: refreshLibraryStats()
+
+    onTileSelectedChanged: {
+        if (tileSelected)
+            refreshLibraryStats();
+        heroActions.index = Math.min(heroActions.index, heroActions.last);
+        rail.slideToCurrent();
+    }
+
+    Keys.onPressed: {
+        if (api.keys.isFilters(event)) {
+            event.accepted = true;
+            toggleFavourite();
+        }
+    }
 
     SortFilterProxyModel {
         id: recent
@@ -87,7 +140,7 @@ FocusScope {
             width: Theme.dp(900)
             height: heroActions.y + heroActions.height
 
-            opacity: page.currentGame ? 1.0 : 0.0
+            opacity: page.currentGame || page.tileSelected ? 1.0 : 0.0
 
             Behavior on opacity {
                 NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic }
@@ -97,6 +150,25 @@ FocusScope {
                 id: heroLogo
                 game: page.currentGame
                 titleWidth: parent.width
+                opacity: page.tileSelected ? 0.0 : 1.0
+
+                Behavior on opacity {
+                    NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+                }
+            }
+
+            Text {
+                anchors.bottom: heroLogo.bottom
+                text: "Library"
+                color: Theme.text
+                font.family: Theme.sans
+                font.weight: Font.Bold
+                font.pixelSize: Theme.dp(58)
+                opacity: page.tileSelected ? 1.0 : 0.0
+
+                Behavior on opacity {
+                    NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+                }
             }
 
             GameMetaLine {
@@ -105,6 +177,25 @@ FocusScope {
                 anchors.topMargin: Theme.dp(28)
                 game: page.currentGame
                 showYear: false
+                opacity: page.tileSelected ? 0.0 : 1.0
+
+                Behavior on opacity {
+                    NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+                }
+            }
+
+            Text {
+                anchors.verticalCenter: heroMeta.verticalCenter
+                text: page.libraryCount + (page.libraryCount === 1 ? " game · " : " games · ")
+                      + Format.totalPlayTime(page.librarySeconds) + " played"
+                color: Theme.textSecondary
+                font.family: Theme.sans
+                font.pixelSize: Theme.dp(24)
+                opacity: page.tileSelected ? 1.0 : 0.0
+
+                Behavior on opacity {
+                    NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+                }
             }
 
             FocusScope {
@@ -116,9 +207,10 @@ FocusScope {
                 height: buttons.height
 
                 property int index: 0
+                readonly property int last: page.tileSelected ? 0 : 1
 
                 function step(d) {
-                    var next = Math.max(0, Math.min(1, index + d));
+                    var next = Math.max(0, Math.min(last, index + d));
                     if (next === index) {
                         Sound.edge();
                         return;
@@ -129,7 +221,14 @@ FocusScope {
 
                 Row {
                     id: buttons
-                    spacing: Theme.dp(20)
+                    // Clears the focused pill's ring, which reaches 20 past its edge.
+                    spacing: Theme.dp(36)
+                    opacity: page.tileSelected ? 0.0 : 1.0
+                    visible: opacity > 0.01
+
+                    Behavior on opacity {
+                        NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+                    }
 
                     PillButton {
                         label: page.playLabel
@@ -146,6 +245,18 @@ FocusScope {
                     }
                 }
 
+                PillButton {
+                    icon: "library"
+                    label: "Open library"
+                    focused: heroActions.activeFocus && page.tileSelected
+                    opacity: page.tileSelected ? 1.0 : 0.0
+                    visible: opacity > 0.01
+
+                    Behavior on opacity {
+                        NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+                    }
+                }
+
                 Keys.onLeftPressed: heroActions.step(-1)
                 Keys.onRightPressed: heroActions.step(1)
                 Keys.onUpPressed: Sound.edge()
@@ -155,9 +266,23 @@ FocusScope {
                 }
 
                 Keys.onPressed: {
-                    if (api.keys.isAccept(event) && heroActions.index === 1) {
+                    if (api.keys.isAccept(event)) {
+                        if (page.tileSelected) {
+                            event.accepted = true;
+                            if (!event.isAutoRepeat)
+                                page.tabRequested(1);
+                            return;
+                        }
+                        if (heroActions.index === 1) {
+                            event.accepted = true;
+                            page.detailRequested(page.currentGame);
+                            return;
+                        }
+                        // Play falls through to the shell, which launches on release.
+                    }
+                    if (api.keys.isDetails(event) && page.tileSelected) {
                         event.accepted = true;
-                        page.detailRequested(page.currentGame);
+                        Sound.edge();
                         return;
                     }
                     if (api.keys.isCancel(event)) {
@@ -208,14 +333,32 @@ FocusScope {
 
             readonly property real pitch: page.slotSize + page.railGap
 
-            // Only the right overhang needs content of its own; a footer extends
-            // contentWidth without disturbing originX.
-            footer: Item { width: page.spread * 2 }
+            // The Library tile lives in the footer: it extends contentWidth without
+            // disturbing originX, and it is not a game the model has to carry.
+            footer: Item {
+                width: page.railGap + page.slotSize + page.spread * 2
+                height: page.cellSize
+
+                LibraryTile {
+                    width: page.cellSize
+                    height: page.cellSize
+                    anchors.bottom: parent.bottom
+                    x: page.railGap + (page.slotSize - width) / 2 + (page.tileSelected ? 0 : page.spread)
+                    selected: page.tileSelected
+                    idleScale: page.idleScale
+                    count: page.libraryCount
+                    ringOpacity: rail.activeFocus || page.menuOpen ? 1.0 : Theme.ringIdle
+
+                    Behavior on x {
+                        NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
+                    }
+                }
+            }
 
             function slideToCurrent() {
                 if (width <= 0)
                     return;
-                var target = currentIndex * pitch - page.spread - width * 0.25;
+                var target = page.focusIndex * pitch - page.spread - width * 0.25;
                 var maxX = Math.max(0, contentWidth - width);
                 contentX = Math.max(0, Math.min(target, maxX));
             }
@@ -226,18 +369,50 @@ FocusScope {
 
             // Left unaccepted so the view's own navigation still moves the index.
             Keys.onLeftPressed: {
+                if (page.tileSelected) {
+                    page.tileSelected = false;
+                    Sound.tick();
+                    return;
+                }
                 event.accepted = false;
                 rail.currentIndex > 0 ? Sound.tick() : Sound.edge();
             }
             Keys.onRightPressed: {
+                if (page.tileSelected) {
+                    Sound.edge();
+                    return;
+                }
+                if (rail.currentIndex >= rail.count - 1) {
+                    page.tileSelected = true;
+                    Sound.tick();
+                    return;
+                }
                 event.accepted = false;
-                rail.currentIndex < rail.count - 1 ? Sound.tick() : Sound.edge();
+                Sound.tick();
             }
             Keys.onUpPressed: {
                 Sound.panel();
                 heroActions.forceActiveFocus();
             }
             Keys.onDownPressed: Sound.edge()
+
+            // On the tile, A opens the library and X has nothing to show; neither
+            // may reach the shell, which would act on the last game.
+            Keys.onPressed: {
+                if (!page.tileSelected)
+                    return;
+                if (api.keys.isAccept(event)) {
+                    event.accepted = true;
+                    if (!event.isAutoRepeat)
+                        page.tabRequested(1);
+                    return;
+                }
+                if (api.keys.isDetails(event)) {
+                    event.accepted = true;
+                    Sound.edge();
+                    return;
+                }
+            }
 
             Behavior on contentX {
                 NumberAnimation { duration: Theme.durNudge; easing.type: Easing.OutQuint }
@@ -246,8 +421,8 @@ FocusScope {
             delegate: Item {
                 id: tile
 
-                readonly property bool selected: ListView.isCurrentItem
-                readonly property int delta: index - rail.currentIndex
+                readonly property bool selected: ListView.isCurrentItem && !page.tileSelected
+                readonly property int delta: index - page.focusIndex
                 property alias artItem: tileArt
 
                 width: page.slotSize
@@ -262,14 +437,14 @@ FocusScope {
                     x: (parent.width - width) / 2
                        + (tile.delta === 0 ? 0 : (tile.delta < 0 ? -page.spread : page.spread))
 
+                    game: model
                     artSource: model.assets.tile
                     selected: tile.selected
                     selectedScale: 1.0
                     idleScale: page.idleScale
                     focusOrigin: Item.Bottom
                     cornerRadius: Theme.dp(Theme.radiusTile)
-                    showHeart: false
-                    ringOpacity: rail.activeFocus ? 1.0 : Theme.ringIdle
+                    ringOpacity: rail.activeFocus || page.menuOpen ? 1.0 : Theme.ringIdle
 
                     Behavior on x {
                         NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
