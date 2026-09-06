@@ -24,6 +24,7 @@ QtObject {
     readonly property real radiusTile: 16
 
     readonly property real idleOpacity: 0.72
+    readonly property real ringIdle: 0.35
     readonly property real tabBarHeight: 96
     readonly property real hintBarHeight: 92
     readonly property real edgeMargin: 80

@@ -98,42 +98,23 @@ FocusScope {
                 }
             }
 
-            Image {
+            HeroLogo {
                 id: heroLogo
                 anchors.top: chips.bottom
                 anchors.topMargin: Theme.dp(24)
-                source: page.game ? page.game.assets.logo : ""
-                fillMode: Image.PreserveAspectFit
-                horizontalAlignment: Image.AlignLeft
-                verticalAlignment: Image.AlignBottom
-                asynchronous: true
-                mipmap: true
-                width: Theme.dp(460)
-                height: Theme.dp(160)
-                visible: status === Image.Ready
-            }
-
-            Text {
-                id: heroTitle
-                anchors.top: chips.bottom
-                anchors.topMargin: Theme.dp(24)
-                visible: !heroLogo.visible
-                width: parent.width
-                text: page.game ? page.game.title : ""
-                color: Theme.text
-                font.family: Theme.sans
-                font.weight: Font.Bold
-                font.pixelSize: Theme.dp(58)
-                elide: Text.ElideRight
+                game: page.game
+                logoWidth: Theme.dp(460)
+                logoHeight: Theme.dp(160)
+                titleWidth: parent.width
             }
 
             Row {
                 id: actions
-                anchors.top: heroLogo.visible ? heroLogo.bottom : heroTitle.bottom
+                anchors.top: heroLogo.bottom
                 anchors.topMargin: Theme.dp(34)
                 spacing: Theme.dp(20)
 
-                PlayButton { }
+                PillButton { }
 
                 Rectangle {
                     width: Theme.dp(78)

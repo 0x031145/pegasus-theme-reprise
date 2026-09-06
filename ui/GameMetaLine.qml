@@ -7,6 +7,7 @@ Row {
 
     property var game: null
     property bool showCollection: true
+    property bool showYear: true
 
     spacing: Theme.dp(18)
 
@@ -30,11 +31,11 @@ Row {
         font.pixelSize: Theme.dp(24)
     }
 
-    Loader { sourceComponent: collectionText.visible && yearText.visible ? dot : null; anchors.verticalCenter: collectionText.verticalCenter }
+    Loader { sourceComponent: collectionText.visible && (root.showYear ? yearText.visible : playText.visible) ? dot : null; anchors.verticalCenter: collectionText.verticalCenter }
 
     Text {
         id: yearText
-        visible: text !== ""
+        visible: root.showYear && text !== ""
         text: root.game && root.game.releaseYear > 0 ? root.game.releaseYear : ""
         color: Theme.textSecondary
         font.family: Theme.sans

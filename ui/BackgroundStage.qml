@@ -11,6 +11,12 @@ Item {
     property bool ambientEnabled: true
     // How far the art is oversized past the frame, giving the drift room to run.
     property real overscan: 1.2
+    // Overlays a height-fitted copy; the cover layer below then only fills the sides.
+    property bool fitted: false
+
+    // No overscan on the fitted layer, so every percent of zoom is height off the art.
+    readonly property real fitZoom: 1.03
+    readonly property real fitDriftX: Theme.dp(30)
 
     readonly property real zoomLow: 1.02
     readonly property real zoomHigh: 1.10
@@ -106,6 +112,8 @@ Item {
             // at the turnaround and reads as a stutter.
             SequentialAnimation {
                 running: root.ambientEnabled
+                // Off-screen it stops ticking; paused rather than stopped keeps the phase.
+                paused: running && !root.visible
                 loops: Animation.Infinite
 
                 NumberAnimation {
@@ -122,6 +130,8 @@ Item {
 
             SequentialAnimation {
                 running: root.ambientEnabled
+                // Off-screen it stops ticking; paused rather than stopped keeps the phase.
+                paused: running && !root.visible
                 loops: Animation.Infinite
 
                 NumberAnimation {
@@ -138,6 +148,8 @@ Item {
 
             SequentialAnimation {
                 running: root.ambientEnabled
+                // Off-screen it stops ticking; paused rather than stopped keeps the phase.
+                paused: running && !root.visible
                 loops: Animation.Infinite
 
                 NumberAnimation {
@@ -149,6 +161,62 @@ Item {
                     target: bgTranslate; property: "y"
                     from: root.driftRangeY; to: -root.driftRangeY
                     duration: Theme.durDriftY; easing.type: Easing.InOutQuad
+                }
+            }
+        }
+
+        Item {
+            id: fitMotion
+
+            anchors.fill: parent
+            visible: root.fitted
+
+            transform: Translate { id: fitTranslate; x: -root.fitDriftX }
+
+            Repeater {
+                model: [a, b]
+
+                Image {
+                    anchors.fill: parent
+                    source: modelData.source
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    // Mirrors the cover layer's already-animated crossfade.
+                    opacity: modelData.opacity
+                }
+            }
+
+            SequentialAnimation {
+                running: root.ambientEnabled && root.fitted
+                paused: running && !root.visible
+                loops: Animation.Infinite
+
+                NumberAnimation {
+                    target: fitMotion; property: "scale"
+                    from: 1.0; to: root.fitZoom
+                    duration: Theme.durZoom; easing.type: Easing.InOutQuad
+                }
+                NumberAnimation {
+                    target: fitMotion; property: "scale"
+                    from: root.fitZoom; to: 1.0
+                    duration: Theme.durZoom; easing.type: Easing.InOutQuad
+                }
+            }
+
+            SequentialAnimation {
+                running: root.ambientEnabled && root.fitted
+                paused: running && !root.visible
+                loops: Animation.Infinite
+
+                NumberAnimation {
+                    target: fitTranslate; property: "x"
+                    from: -root.fitDriftX; to: root.fitDriftX
+                    duration: Theme.durDriftX; easing.type: Easing.InOutQuad
+                }
+                NumberAnimation {
+                    target: fitTranslate; property: "x"
+                    from: root.fitDriftX; to: -root.fitDriftX
+                    duration: Theme.durDriftX; easing.type: Easing.InOutQuad
                 }
             }
         }

@@ -14,6 +14,13 @@ Item {
     property bool showHeart: true
     property int focusOrigin: Item.Center
     property int focusDuration: Theme.durBase
+    property real ringOpacity: 1.0
+
+    // Only the selected card paints a ring, so only it needs to animate.
+    Behavior on ringOpacity {
+        enabled: root.selected
+        NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic }
+    }
 
     Item {
         id: body
@@ -28,6 +35,19 @@ Item {
         }
         Behavior on scale {
             NumberAnimation { duration: root.focusDuration; easing.type: Easing.OutQuint }
+        }
+
+        // Behind the artwork: RectangularGlow paints its whole bounds, not just the halo.
+        Loader {
+            anchors.fill: parent
+            active: root.selected
+            opacity: root.ringOpacity
+            sourceComponent: RectangularGlow {
+                y: Theme.dp(18)
+                glowRadius: Theme.dp(22)
+                color: Qt.rgba(0, 0, 0, 0.55)
+                cornerRadius: root.cornerRadius + glowRadius
+            }
         }
 
         // clip:true would square the corners off — it ignores radius.
@@ -96,6 +116,7 @@ Item {
         Loader {
             anchors.fill: parent
             active: root.selected
+            opacity: root.ringOpacity
             sourceComponent: FocusRing { cornerRadius: root.cornerRadius }
         }
     }

@@ -9,6 +9,8 @@ FocusScope {
 
     focus: true
 
+    signal detailRequested(var game)
+
     readonly property var currentGame: recent.count > 0 && rail.currentIndex >= 0
                                        ? recent.get(rail.currentIndex).modelData : null
     // The hero lives in the band here, so the shell's full-window stage stands down.
@@ -20,14 +22,20 @@ FocusScope {
     readonly property real scrimBottom: 0
     readonly property Item focusedArtItem: rail.currentItem ? rail.currentItem.artItem : null
 
-    readonly property var hints: [
-        { glyph: "A", label: "Continue" },
-        { glyph: "X", label: "Details" },
-        { glyph: "LB RB", label: "Tabs" },
-        { glyph: "dpad", label: "Navigate" }
-    ]
+    readonly property var hints: heroActions.activeFocus
+        ? [ { glyph: "A", label: heroActions.index === 0 ? playLabel : "Details" },
+            { glyph: "B", label: "Back to games" },
+            { glyph: "dpad", label: "Navigate" },
+            { glyph: "LB RB", label: "Tabs" } ]
+        : [ { glyph: "A", label: playLabel },
+            { glyph: "X", label: "Details" },
+            { glyph: "LB RB", label: "Tabs" },
+            { glyph: "dpad", label: "Navigate" } ]
 
-    readonly property real bandHeight: Theme.dp(560)
+    readonly property string playLabel: currentGame && currentGame.playTime > 0 ? "Continue" : "Play"
+
+    readonly property real bandHeight: Theme.dp(610)
+    readonly property real railGapTop: Theme.dp(28)
     // Cards are authored at 240 and scaled to 176 when idle, but the slot is the
     // idle size — the focused card overhangs it and its neighbours step aside,
     // which is what keeps every gap at 24 whatever has focus.
@@ -45,6 +53,24 @@ FocusScope {
         sorters: RoleSorter { roleName: "lastPlayed"; sortOrder: Qt.DescendingOrder }
     }
 
+    Repeater {
+        id: logoPrefetch
+        model: 5
+
+        Image {
+            // By residue, so a slot keeps its logo across a step and never has a
+            // decode in flight handed to another slot.
+            readonly property int base: rail.currentIndex - 2
+            readonly property int at: base + (((index - base) % 5) + 5) % 5
+            source: at >= 0 && at < recent.count ? recent.get(at).modelData.assets.logo : ""
+            asynchronous: true
+            visible: false
+            // Must match HeroLogo's: sourceSize is part of the cache key.
+            sourceSize.width: Theme.dp(480)
+            sourceSize.height: Theme.dp(150)
+        }
+    }
+
     Item {
         id: band
 
@@ -58,9 +84,9 @@ FocusScope {
             anchors.fill: parent
             source: page.currentGame ? page.currentGame.assets.background : ""
             blurRadius: page.backdropBlur
-            // The hero art is a 3.1:1 banner and the band is 3.4:1, so it needs
-            // far less oversizing than a full-window backdrop to cover the drift.
+            // Only the sides show under the fitted layer, so less overscan is needed.
             overscan: 1.05
+            fitted: true
         }
 
         Rectangle {
@@ -77,9 +103,8 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0.000; color: Theme.ground }
-                GradientStop { position: 0.125; color: Qt.rgba(0.055, 0.059, 0.075, 0.30) }
-                GradientStop { position: 0.300; color: Qt.rgba(0.055, 0.059, 0.075, 0.00) }
+                GradientStop { position: 0.000; color: Qt.rgba(0.055, 0.059, 0.075, 0.42) }
+                GradientStop { position: 0.260; color: Qt.rgba(0.055, 0.059, 0.075, 0.00) }
                 GradientStop { position: 0.820; color: Qt.rgba(0.055, 0.059, 0.075, 0.55) }
                 GradientStop { position: 1.000; color: Theme.ground }
             }
@@ -91,7 +116,7 @@ FocusScope {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Theme.dp(56)
             width: Theme.dp(900)
-            height: heroButtons.y + heroButtons.height
+            height: heroActions.y + heroActions.height
 
             opacity: page.currentGame ? 1.0 : 0.0
 
@@ -99,99 +124,62 @@ FocusScope {
                 NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic }
             }
 
-            Image {
+            HeroLogo {
                 id: heroLogo
-                source: page.currentGame ? page.currentGame.assets.logo : ""
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                mipmap: true
-                width: Theme.dp(480)
-                height: Theme.dp(150)
-                horizontalAlignment: Image.AlignLeft
-                verticalAlignment: Image.AlignBottom
-                visible: status === Image.Ready
+                game: page.currentGame
+                titleWidth: parent.width
             }
 
-            Text {
-                id: heroTitle
-                visible: heroLogo.status !== Image.Ready
-                anchors.top: parent.top
-                text: page.currentGame ? page.currentGame.title : ""
-                color: Theme.text
-                font.family: Theme.sans
-                font.weight: Font.Bold
-                font.pixelSize: Theme.dp(58)
-                width: parent.width
-                elide: Text.ElideRight
-            }
-
-            Row {
+            GameMetaLine {
                 id: heroMeta
-                anchors.top: heroLogo.visible ? heroLogo.bottom : heroTitle.bottom
+                anchors.top: heroLogo.bottom
                 anchors.topMargin: Theme.dp(28)
-                spacing: Theme.dp(18)
-
-                Text {
-                    id: heroCollection
-                    text: page.currentGame && page.currentGame.collections.count > 0
-                          ? page.currentGame.collections.get(0).name : ""
-                    color: Theme.textSecondary
-                    font.family: Theme.sans
-                    font.pixelSize: Theme.dp(24)
-                }
-                Rectangle {
-                    visible: heroPlay.text !== ""
-                    width: Theme.dp(5); height: Theme.dp(5); radius: width / 2
-                    color: Theme.textFaint
-                    anchors.verticalCenter: heroCollection.verticalCenter
-                }
-                Text {
-                    id: heroPlay
-                    visible: text !== ""
-                    text: page.currentGame ? Format.playTime(page.currentGame.playTime) : ""
-                    color: Theme.text
-                    font.family: Theme.sans
-                    font.pixelSize: Theme.dp(24)
-                }
-                Rectangle {
-                    width: Theme.dp(5); height: Theme.dp(5); radius: width / 2
-                    color: Theme.textFaint
-                    anchors.verticalCenter: heroCollection.verticalCenter
-                }
-                Text {
-                    text: page.currentGame ? Format.lastPlayed(page.currentGame.lastPlayed) : ""
-                    color: Theme.textSecondary
-                    font.family: Theme.sans
-                    font.pixelSize: Theme.dp(24)
-                }
+                game: page.currentGame
+                showYear: false
             }
 
-            Row {
-                id: heroButtons
+            FocusScope {
+                id: heroActions
+
                 anchors.top: heroMeta.bottom
                 anchors.topMargin: Theme.dp(34)
-                spacing: Theme.dp(20)
+                width: buttons.width
+                height: buttons.height
 
-                PlayButton {
-                    label: page.currentGame && page.currentGame.playTime > 0 ? "Continue" : "Play"
+                property int index: 0
+
+                Row {
+                    id: buttons
+                    spacing: Theme.dp(20)
+
+                    PillButton {
+                        label: page.playLabel
+                        focused: heroActions.activeFocus && heroActions.index === 0
+                        dimmed: heroActions.activeFocus && heroActions.index !== 0
+                    }
+
+                    PillButton {
+                        ghost: true
+                        label: "Details"
+                        focused: heroActions.activeFocus && heroActions.index === 1
+                        dimmed: heroActions.activeFocus && heroActions.index !== 1
+                    }
                 }
 
-                Rectangle {
-                    height: Theme.dp(78)
-                    width: detailsLabel.width + Theme.dp(76)
-                    radius: height / 2
-                    color: Theme.surface
-                    border.width: Math.max(1, Theme.dp(2))
-                    border.color: Theme.surfaceBorder
+                Keys.onLeftPressed: heroActions.index = Math.max(0, heroActions.index - 1)
+                Keys.onRightPressed: heroActions.index = Math.min(1, heroActions.index + 1)
+                Keys.onDownPressed: rail.forceActiveFocus()
 
-                    Text {
-                        id: detailsLabel
-                        anchors.centerIn: parent
-                        text: "Details"
-                        color: Theme.text
-                        font.family: Theme.sans
-                        font.weight: Font.Medium
-                        font.pixelSize: Theme.dp(25)
+                Keys.onPressed: {
+                    if (api.keys.isAccept(event) && heroActions.index === 1) {
+                        event.accepted = true;
+                        page.detailRequested(page.currentGame);
+                        return;
+                    }
+                    if (api.keys.isCancel(event)) {
+                        event.accepted = true;
+                        rail.forceActiveFocus();
+                        return;
                     }
                 }
             }
@@ -205,36 +193,11 @@ FocusScope {
         anchors.right: parent.right
         color: Theme.ground
 
-        Row {
-            id: railHeader
-            anchors.top: parent.top
-            anchors.topMargin: Theme.dp(22)
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.dp(90)
-            spacing: Theme.dp(16)
-
-            Text {
-                id: railLabel
-                text: "Recently played"
-                color: Theme.text
-                font.family: Theme.sans
-                font.weight: Font.DemiBold
-                font.pixelSize: Theme.dp(27)
-            }
-            Text {
-                text: (rail.currentIndex + 1) + " / " + recent.count
-                color: Theme.textMuted
-                font.family: Theme.sans
-                font.pixelSize: Theme.dp(22)
-                anchors.baseline: railLabel.baseline
-            }
-        }
-
         ListView {
             id: rail
 
-            anchors.top: railHeader.bottom
-            anchors.topMargin: Theme.dp(22)
+            anchors.top: parent.top
+            anchors.topMargin: page.railGapTop
             anchors.left: parent.left
             anchors.right: parent.right
             // The focused card overhangs its slot by `spread` at both ends. Absorbing
@@ -276,6 +239,8 @@ FocusScope {
             onWidthChanged: slideToCurrent()
             onCountChanged: slideToCurrent()
 
+            Keys.onUpPressed: heroActions.forceActiveFocus()
+
             Behavior on contentX {
                 NumberAnimation { duration: Theme.durNudge; easing.type: Easing.OutQuint }
             }
@@ -306,6 +271,7 @@ FocusScope {
                     focusOrigin: Item.Bottom
                     cornerRadius: Theme.dp(Theme.radiusTile)
                     showHeart: false
+                    ringOpacity: rail.activeFocus ? 1.0 : Theme.ringIdle
 
                     Behavior on x {
                         NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }

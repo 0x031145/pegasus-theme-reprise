@@ -7,6 +7,7 @@ Item {
     property string label: ""
     property string trailing: ""
     property bool showSortIcon: false
+    property bool focused: false
 
     implicitHeight: Theme.dp(45)
     implicitWidth: body.width + Theme.dp(48)
@@ -14,9 +15,19 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: Theme.surface
+        color: root.focused ? Qt.rgba(1, 1, 1, 0.16) : Theme.surface
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.14)
+
+        Behavior on color {
+            ColorAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic }
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root.focused
+        sourceComponent: FocusRing { cornerRadius: root.height / 2 }
     }
 
     Row {

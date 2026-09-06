@@ -18,13 +18,25 @@ FocusScope {
     readonly property real scrimBottom: 0.95
     readonly property Item focusedArtItem: grid.focusedArtItem
 
-    readonly property var hints: [
-        { glyph: "A", label: "Launch" },
-        { glyph: "X", label: "Details" },
-        { glyph: "Y", label: "Sort" },
-        { glyph: "LT RT", label: "Collection" },
-        { glyph: "LB RB", label: "Tabs" }
-    ]
+    readonly property var hints: chipBar.activeFocus
+        ? [ { glyph: "A", label: "Change" },
+            { glyph: "B", label: "Back to grid" },
+            { glyph: "dpad", label: "Navigate" },
+            { glyph: "LB RB", label: "Tabs" } ]
+        : [ { glyph: "A", label: "Launch" },
+            { glyph: "X", label: "Details" },
+            { glyph: "Y", label: "Sort" },
+            { glyph: "LT RT", label: "Collection" },
+            { glyph: "LB RB", label: "Tabs" } ]
+
+    function cycleCollection(step) {
+        var n = api.collections.count + 1;
+        collectionIndex = (collectionIndex + step + n) % n;
+    }
+
+    function cycleSort(step) {
+        sortMode = (sortMode + step + sortNames.length) % sortNames.length;
+    }
 
     readonly property var sortNames: ["Last played", "Title", "Playtime", "Released"]
     property int sortMode: 0
@@ -96,7 +108,7 @@ FocusScope {
         Text {
             id: titleText
             anchors.left: parent.left
-            anchors.right: chips.left
+            anchors.right: chipBar.left
             anchors.rightMargin: Theme.dp(40)
             text: page.currentGame ? page.currentGame.title : ""
             color: Theme.text
@@ -114,20 +126,51 @@ FocusScope {
             game: page.currentGame
         }
 
-        Row {
-            id: chips
+        FocusScope {
+            id: chipBar
+
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            spacing: Theme.dp(14)
+            width: chips.width
+            height: chips.height
 
-            Chip {
-                label: page.collectionLabel
-                trailing: sorted.count.toString()
+            property int index: 0
+
+            Row {
+                id: chips
+                spacing: Theme.dp(14)
+
+                Chip {
+                    label: page.collectionLabel
+                    trailing: sorted.count.toString()
+                    focused: chipBar.activeFocus && chipBar.index === 0
+                }
+
+                Chip {
+                    label: page.sortNames[page.sortMode]
+                    showSortIcon: true
+                    focused: chipBar.activeFocus && chipBar.index === 1
+                }
             }
 
-            Chip {
-                label: page.sortNames[page.sortMode]
-                showSortIcon: true
+            Keys.onLeftPressed: chipBar.index = Math.max(0, chipBar.index - 1)
+            Keys.onRightPressed: chipBar.index = Math.min(1, chipBar.index + 1)
+            Keys.onDownPressed: grid.forceActiveFocus()
+
+            Keys.onPressed: {
+                if (api.keys.isAccept(event)) {
+                    event.accepted = true;
+                    if (chipBar.index === 0)
+                        page.cycleCollection(1);
+                    else
+                        page.cycleSort(1);
+                    return;
+                }
+                if (api.keys.isCancel(event)) {
+                    event.accepted = true;
+                    grid.forceActiveFocus();
+                    return;
+                }
             }
         }
     }
@@ -148,23 +191,26 @@ FocusScope {
         columns: page.columns
         gap: page.gap
         cellWidth: page.cellWidth
+        selectionActive: !chipBar.activeFocus
 
         Keys.onPressed: {
             if (api.keys.isFilters(event)) {
                 event.accepted = true;
-                page.sortMode = (page.sortMode + 1) % page.sortNames.length;
+                page.cycleSort(1);
                 return;
             }
             if (api.keys.isPageUp(event)) {
                 event.accepted = true;
-                page.collectionIndex = (page.collectionIndex + api.collections.count) % (api.collections.count + 1);
+                page.cycleCollection(-1);
                 return;
             }
             if (api.keys.isPageDown(event)) {
                 event.accepted = true;
-                page.collectionIndex = (page.collectionIndex + 1) % (api.collections.count + 1);
+                page.cycleCollection(1);
                 return;
             }
         }
     }
+
+    Keys.onUpPressed: chipBar.forceActiveFocus()
 }

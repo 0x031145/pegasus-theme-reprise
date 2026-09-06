@@ -12,15 +12,23 @@ GridView {
 
     cellHeight: coverWidth * 1.5 + gap
     interactive: false
-    // interactive:false would otherwise take arrow-key navigation with it.
-    keyNavigationEnabled: true
+    // Built-in navigation accepts Up on the top row without moving, swallowing it.
+    keyNavigationEnabled: false
     highlightFollowsCurrentItem: false
     clip: true
     cacheBuffer: cellHeight * 2
 
+    readonly property int lastRow: count > 0 ? Math.floor((count - 1) / columns) : 0
+
     function scrollToCurrent() {
-        if (height <= 0 || cellHeight <= 0 || contentHeight <= height)
+        scroller.stop();
+        if (height <= 0 || cellHeight <= 0)
             return;
+        if (contentHeight <= height) {
+            // A Flickable whose content fits rests at -topMargin, not 0.
+            contentY = -topMargin;
+            return;
+        }
         var rowTop = Math.floor(currentIndex / columns) * cellHeight;
         var target = contentY;
         if (rowTop < contentY)
@@ -31,12 +39,51 @@ GridView {
         contentY = Math.max(0, Math.min(target, maxY));
     }
 
+    // Setting currentIndex moves contentY synchronously, past any Behavior —
+    // snapshot it, restore, animate.
+    function moveCurrent(index) {
+        if (index < 0 || index >= count || index === currentIndex)
+            return;
+        var from = contentY;
+        currentIndex = index;
+        var to = contentY;
+        if (Math.abs(to - from) < 0.5)
+            return;
+        contentY = from;
+        scroller.from = from;
+        scroller.to = to;
+        scroller.start();
+    }
+
+    NumberAnimation {
+        id: scroller
+        target: grid
+        property: "contentY"
+        duration: Theme.durView
+        easing.type: Easing.OutQuint
+    }
+
     onCurrentIndexChanged: scrollToCurrent()
     onHeightChanged: scrollToCurrent()
+    onCountChanged: scrollToCurrent()
 
-    Behavior on contentY {
-        NumberAnimation { duration: Theme.durView; easing.type: Easing.OutQuint }
+    // A ragged last row is short, so the step down clamps to the final cell.
+    Keys.onDownPressed: {
+        if (Math.floor(currentIndex / columns) < lastRow)
+            moveCurrent(Math.min(currentIndex + columns, count - 1));
+        else
+            event.accepted = false;
     }
+
+    Keys.onUpPressed: {
+        if (currentIndex >= columns)
+            moveCurrent(currentIndex - columns);
+        else
+            event.accepted = false;
+    }
+
+    Keys.onLeftPressed: moveCurrent(currentIndex - 1)
+    Keys.onRightPressed: moveCurrent(currentIndex + 1)
 
     delegate: Item {
         id: cell
@@ -53,7 +100,8 @@ GridView {
             width: grid.coverWidth
             height: grid.coverWidth * 1.5
             game: model
-            selected: cell.selected && grid.selectionActive
+            selected: cell.selected
+            ringOpacity: grid.selectionActive ? 1.0 : Theme.ringIdle
         }
     }
 }

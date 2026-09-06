@@ -154,6 +154,8 @@ FocusScope {
                          "pages/FavouritesPage.qml", "pages/SearchPage.qml" ]
 
                 Loader {
+                    id: pageLoader
+
                     readonly property bool isActive: index === root.tabIndex
                     property bool activated: false
 
@@ -181,6 +183,12 @@ FocusScope {
                     onLoaded: {
                         activated = true;
                         publish();
+                    }
+
+                    Connections {
+                        target: pageLoader.item
+                        ignoreUnknownSignals: true
+                        function onDetailRequested(game) { root.openDetail(game); }
                     }
                 }
             }

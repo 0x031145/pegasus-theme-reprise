@@ -6,6 +6,7 @@ Item {
 
     property var tabs: []
     property int currentIndex: 0
+    onCurrentIndexChanged: underline.retarget()
 
     implicitHeight: Theme.dp(Theme.tabBarHeight)
 
@@ -21,6 +22,8 @@ Item {
         Repeater {
             id: tabRepeater
             model: root.tabs
+            onCountChanged: underline.retarget()
+            onItemAdded: underline.retarget()
 
             Text {
                 readonly property bool active: index === root.currentIndex
@@ -41,9 +44,16 @@ Item {
     Rectangle {
         id: underline
 
-        readonly property Item target: tabRepeater.count > root.currentIndex && root.currentIndex >= 0
-                                       ? tabRepeater.itemAt(root.currentIndex) : null
+        // itemAt() is not a binding source, so this is retargeted by hand.
+        property Item target: null
         readonly property real baseWidth: Theme.dp(100)
+
+        function retarget() {
+            target = (root.currentIndex >= 0 && root.currentIndex < tabRepeater.count)
+                     ? tabRepeater.itemAt(root.currentIndex) : null;
+        }
+
+        Component.onCompleted: retarget()
 
         width: baseWidth
         height: Math.max(2, Theme.dp(3))
