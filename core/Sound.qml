@@ -9,48 +9,62 @@ QtObject {
     // The shot probe sets this to log what fires; playback needs a sound server it lacks.
     property var trace: null
 
-    readonly property SoundEffect fxTick: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/tick.wav") }
-    readonly property SoundEffect fxKbTick: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/kbtick.wav") }
-    readonly property SoundEffect fxPanel: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/panel.wav") }
-    readonly property SoundEffect fxSpace: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/space.wav") }
-    readonly property SoundEffect fxEnter: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/enter.wav") }
-    readonly property SoundEffect fxCancel: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/cancel.wav") }
-    readonly property SoundEffect fxEdge: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/edge.wav") }
-    readonly property SoundEffect fxCollection: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/collection.wav") }
-    readonly property SoundEffect fxSort: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/sort.wav") }
-    readonly property SoundEffect fxFavouriteOn: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/favourite-on.wav") }
-    readonly property SoundEffect fxFavouriteOff: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/favourite-off.wav") }
-    readonly property SoundEffect fxLaunch: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/launch.wav") }
-    readonly property SoundEffect fxType: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/type.wav") }
-    readonly property SoundEffect fxBackspace: SoundEffect { source: Qt.resolvedUrl("../assets/sounds/backspace.wav") }
-
+    // Restarting a playing SoundEffect rebuilds its pulse stream and clicks, so a burst spreads over voices.
+    readonly property var poolSizes: ({
+        tick: 4, kbtick: 4, type: 4, backspace: 4,
+        edge: 3, panel: 3, collection: 3, sort: 3, space: 2,
+        enter: 1, cancel: 1, launch: 1, "favourite-on": 1, "favourite-off": 1
+    })
+    readonly property Component voice: Component { SoundEffect {} }
+    readonly property var voices: ({})
     readonly property var lastPlayed: ({})
 
-    function play(name, fx) {
+    function preload() {
+        for (var name in poolSizes) {
+            var pool = [];
+            for (var i = 0; i < poolSizes[name]; i++) {
+                var url = Qt.resolvedUrl("../assets/sounds/" + name + ".wav");
+                pool.push({ fx: voice.createObject(s, { source: url }), at: 0 });
+            }
+            voices[name] = pool;
+        }
+    }
+
+    function play(name) {
         var now = Date.now();
         if (now - (lastPlayed[name] || 0) < 15)
             return;
         lastPlayed[name] = now;
         if (trace)
             trace(name);
-        if (enabled && fx.status === SoundEffect.Ready)
-            fx.play();
+        var pool = voices[name];
+        if (!enabled || !pool)
+            return;
+        var pick = pool[0];
+        for (var i = 0; i < pool.length; i++) {
+            if (!pool[i].fx.playing) {
+                pick = pool[i];
+                break;
+            }
+            if (pool[i].at < pick.at)
+                pick = pool[i];
+        }
+        pick.at = now;
+        if (pick.fx.status === SoundEffect.Ready)
+            pick.fx.play();
     }
 
-    // Referencing the singleton is what loads the files; call this at startup.
-    function preload() {}
-
-    function tick() { play("tick", fxTick) }
-    function kbtick() { play("kbtick", fxKbTick) }
-    function panel() { play("panel", fxPanel) }
-    function space() { play("space", fxSpace) }
-    function enter() { play("enter", fxEnter) }
-    function cancel() { play("cancel", fxCancel) }
-    function edge() { play("edge", fxEdge) }
-    function collection() { play("collection", fxCollection) }
-    function sort() { play("sort", fxSort) }
-    function favourite(on) { on ? play("favourite-on", fxFavouriteOn) : play("favourite-off", fxFavouriteOff) }
-    function launch() { play("launch", fxLaunch) }
-    function type() { play("type", fxType) }
-    function backspace() { play("backspace", fxBackspace) }
+    function tick() { play("tick") }
+    function kbtick() { play("kbtick") }
+    function panel() { play("panel") }
+    function space() { play("space") }
+    function enter() { play("enter") }
+    function cancel() { play("cancel") }
+    function edge() { play("edge") }
+    function collection() { play("collection") }
+    function sort() { play("sort") }
+    function favourite(on) { play(on ? "favourite-on" : "favourite-off") }
+    function launch() { play("launch") }
+    function type() { play("type") }
+    function backspace() { play("backspace") }
 }
