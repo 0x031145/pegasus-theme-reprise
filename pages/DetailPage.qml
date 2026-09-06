@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import "../core"
+import "../sound"
 import "../ui"
 
 FocusScope {

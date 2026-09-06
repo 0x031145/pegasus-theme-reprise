@@ -7,139 +7,79 @@ Item {
     property var game: null
     readonly property bool running: sequence.running
     readonly property int gameTakeoverSlackMs: 1500
-
-    // Where the flying snapshot lands: the frame's art rect, narrowed to keep
-    // the source's aspect — square rail tiles and the detail page's wide hero
-    // would stretch on the way in otherwise.
-    property real targetX: 0
-    property real targetY: 0
-    property real targetWidth: 0
-    property real targetHeight: 0
+    readonly property int holdMs: 450
+    readonly property int dipMs: 300
 
     signal finished()
 
-    function fitTarget(item) {
-        var aspect = item.height > 0 ? item.width / item.height : frame.artWidth / frame.artHeight;
-        var h = frame.artHeight;
-        var w = h * aspect;
-        if (w > frame.artWidth) {
-            w = frame.artWidth;
-            h = w / aspect;
-        }
-        targetWidth = w;
-        targetHeight = h;
-        targetX = (overlay.width - w) / 2;
-        targetY = (overlay.height - h) / 2;
-    }
-
-    function begin(targetGame, targetArt) {
+    function begin(targetGame) {
         if (sequence.running)
             return;
         game = targetGame;
 
+        frame.heroSource = targetGame.assets.background;
         frame.boxSource = targetGame.assets.boxFront;
-        frame.tileSource = targetGame.assets.tile;
         frame.logoSource = targetGame.assets.logo;
         frame.title = targetGame.title;
-
-        if (targetArt) {
-            fitTarget(targetArt);
-            var p = targetArt.mapToItem(overlay, 0, 0);
-            snapshot.x = p.x;
-            snapshot.y = p.y;
-            snapshot.width = targetArt.width;
-            snapshot.height = targetArt.height;
-            snapshot.sourceItem = targetArt;
-            snapshot.scheduleUpdate();
-        }
-        snapshot.visible = !!targetArt;
-        snapshot.opacity = 1.0;
+        frame.opacity = 0.0;
+        frame.artOpacity = 1.0;
+        frame.artScale = 1.06;
 
         sequence.start();
     }
 
     function reset() {
-        snapshot.visible = false;
-        snapshot.sourceItem = null;
-        snapshot.opacity = 1.0;
-        frameHolder.opacity = 0.0;
+        frame.opacity = 0.0;
+        frame.heroSource = "";
+        frame.boxSource = "";
+        frame.logoSource = "";
+        frame.title = "";
         game = null;
     }
 
-    Item {
-        id: frameHolder
+    LaunchFrame {
+        id: frame
 
         anchors.fill: parent
         opacity: 0.0
         visible: opacity > 0.001
-
-        LaunchFrame {
-            id: frame
-            anchors.fill: parent
-        }
-    }
-
-    ShaderEffectSource {
-        id: snapshot
-        live: false
-        visible: false
     }
 
     SequentialAnimation {
         id: sequence
 
+        // The page fades on the same curve underneath: one crossfade into the poster.
         ParallelAnimation {
             NumberAnimation {
-                target: snapshot
-                property: "x"
-                to: overlay.targetX
+                target: frame
+                property: "opacity"
+                to: 1.0
                 duration: Theme.durLaunch
                 easing.type: Easing.InOutQuad
             }
             NumberAnimation {
-                target: snapshot
-                property: "y"
-                to: overlay.targetY
+                target: frame
+                property: "artScale"
+                to: 1.0
                 duration: Theme.durLaunch
-                easing.type: Easing.InOutQuad
-            }
-            NumberAnimation {
-                target: snapshot
-                property: "width"
-                to: overlay.targetWidth
-                duration: Theme.durLaunch
-                easing.type: Easing.InOutQuad
-            }
-            NumberAnimation {
-                target: snapshot
-                property: "height"
-                to: overlay.targetHeight
-                duration: Theme.durLaunch
-                easing.type: Easing.InOutQuad
+                easing.type: Easing.OutCubic
             }
         }
 
-        // The cover only appears once the card has landed on it: crossing over
-        // mid-flight would show the same art twice, in two places.
-        ParallelAnimation {
-            NumberAnimation {
-                target: frameHolder
-                property: "opacity"
-                to: 1.0
-                duration: Theme.durDismiss
-                easing.type: Easing.OutQuad
-            }
-            NumberAnimation {
-                target: snapshot
-                property: "opacity"
-                to: 0.0
-                duration: Theme.durDismiss
-                easing.type: Easing.InQuad
-            }
+        PauseAnimation { duration: overlay.holdMs }
+
+        // Down to plain ground before the handover: whatever the compositor
+        // animates between this window and the splash is then black on black.
+        NumberAnimation {
+            target: frame
+            property: "artOpacity"
+            to: 0.0
+            duration: overlay.dipMs
+            easing.type: Easing.InOutQuad
         }
 
         // launch() blocks the event loop in Pegasus's game-start scripts, so the
-        // handoff frame must be on screen before it runs.
+        // ground frame must be on screen before it runs.
         PauseAnimation { duration: 120 }
 
         ScriptAction {

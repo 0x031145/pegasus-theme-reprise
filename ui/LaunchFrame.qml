@@ -2,46 +2,34 @@ import QtQuick 2.15
 import QtGraphicalEffects 1.15
 import "../core"
 
-// The frame the theme hands over to: the launch splash renders this same
-// component from its own process, so both sides must compose identically.
+// The launch poster. The theme rises into it and fades its art down to ground
+// before launch(); the splash, in its own process, starts on ground and fades
+// the same art back up. Only the composition is shared — neither side has to
+// match a frame of the other, so nothing the compositor animates in between
+// can show.
 Item {
     id: frame
 
+    property url heroSource
     property url boxSource
-    property url tileSource
     property url logoSource
     property string title
 
-    readonly property real artWidth: Theme.dp(480)
-    readonly property real artHeight: Theme.dp(720)
-    readonly property real artX: (width - artWidth) / 2
-    readonly property real artY: (height - artHeight) / 2
-    readonly property real artRadius: Theme.dp(Theme.radiusCover)
+    property alias artOpacity: art.opacity
+    property alias artScale: art.scale
+    readonly property int heroStatus: hero.status
 
-    property int sourceIndex: 0
-    property url currentSource: ""
-    property bool exhausted: false
+    readonly property bool heroMissing: String(heroSource) === "" || hero.status === Image.Error
+    // What the poster will show has decoded: the hero, or the box once the hero
+    // is known to be missing, or nothing but the title.
+    readonly property bool ready: hero.status === Image.Ready
+        || (heroMissing && (String(boxSource) === "" || box.status === Image.Ready || box.status === Image.Error))
 
-    // Assigned rather than bound: the Image advances the index on load failure,
-    // and a binding back onto its own source would loop.
-    function pick() {
-        var list = [boxSource, tileSource, logoSource];
-        while (sourceIndex < list.length
-               && (!list[sourceIndex] || list[sourceIndex].toString() === ""))
-            sourceIndex++;
-        currentSource = sourceIndex < list.length ? list[sourceIndex] : "";
-        exhausted = sourceIndex >= list.length;
-    }
-
-    function reload() {
-        sourceIndex = 0;
-        pick();
-    }
-
-    onBoxSourceChanged: reload()
-    onTileSourceChanged: reload()
-    onLogoSourceChanged: reload()
-    Component.onCompleted: reload()
+    readonly property real boxWidth: Theme.dp(480)
+    readonly property real boxHeight: Theme.dp(720)
+    readonly property real logoWidth: Theme.dp(480)
+    readonly property real logoHeight: Theme.dp(150)
+    readonly property real captionBottom: Theme.dp(72)
 
     Rectangle {
         anchors.fill: parent
@@ -51,54 +39,137 @@ Item {
     Item {
         id: art
 
-        x: frame.artX
-        y: frame.artY
-        width: frame.artWidth
-        height: frame.artHeight
+        anchors.fill: parent
 
-        layer.enabled: true
-        layer.smooth: true
-        layer.effect: OpacityMask { maskSource: artMask }
+        Item {
+            id: fillSource
 
-        Image {
             anchors.fill: parent
-            source: frame.currentSource
-            fillMode: Image.PreserveAspectFit
-            asynchronous: false
-            mipmap: true
 
-            onStatusChanged: {
-                if (status === Image.Error) {
-                    frame.sourceIndex++;
-                    frame.pick();
-                }
+            Image {
+                anchors.fill: parent
+                // Follows the hero's verdict rather than racing it: a hero that
+                // turns out missing would otherwise be tried, and warned about, twice.
+                source: hero.status === Image.Ready ? frame.heroSource
+                                                    : (frame.heroMissing ? frame.boxSource : "")
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: true
+                mipmap: true
             }
         }
-    }
 
-    Rectangle {
-        id: artMask
+        ShaderEffectSource {
+            id: fillTexture
+            anchors.fill: parent
+            sourceItem: fillSource
+            live: true
+            hideSource: true
+        }
 
-        x: art.x
-        y: art.y
-        width: art.width
-        height: art.height
-        radius: frame.artRadius
-        color: "white"
-        antialiasing: true
-        visible: false
-    }
+        FastBlur {
+            anchors.fill: parent
+            source: fillTexture
+            radius: Math.min(64, Theme.dp(40))
+        }
 
-    Text {
-        anchors.centerIn: parent
-        width: frame.artWidth
-        visible: frame.exhausted
-        text: frame.title
-        color: Theme.text
-        font.family: Theme.sans
-        font.pixelSize: Theme.dp(44)
-        font.weight: Font.DemiBold
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.rgba(0.055, 0.059, 0.075, 0.42)
+        }
+
+        // Full width, letterboxed over the blur: SteamGridDB heroes are 3:1.
+        Image {
+            id: hero
+
+            anchors.fill: parent
+            source: frame.heroSource
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            cache: true
+            mipmap: true
+            visible: status === Image.Ready
+        }
+
+        Item {
+            id: boxArt
+
+            x: (parent.width - frame.boxWidth) / 2
+            y: (parent.height - frame.boxHeight) / 2
+            width: frame.boxWidth
+            height: frame.boxHeight
+            visible: frame.heroMissing && box.status === Image.Ready
+
+            layer.enabled: true
+            layer.smooth: true
+            layer.effect: OpacityMask { maskSource: boxMask }
+
+            Image {
+                id: box
+
+                anchors.fill: parent
+                source: frame.boxSource
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                cache: true
+                mipmap: true
+            }
+        }
+
+        Rectangle {
+            id: boxMask
+
+            x: boxArt.x
+            y: boxArt.y
+            width: boxArt.width
+            height: boxArt.height
+            radius: Theme.dp(Theme.radiusCover)
+            color: "white"
+            antialiasing: true
+            visible: false
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.55; color: Qt.rgba(0.055, 0.059, 0.075, 0.00) }
+                GradientStop { position: 1.00; color: Qt.rgba(0.055, 0.059, 0.075, 0.62) }
+            }
+        }
+
+        Image {
+            id: logo
+
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.dp(Theme.edgeMargin)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: frame.captionBottom
+            width: frame.logoWidth
+            height: frame.logoHeight
+            source: frame.logoSource
+            fillMode: Image.PreserveAspectFit
+            horizontalAlignment: Image.AlignLeft
+            verticalAlignment: Image.AlignBottom
+            asynchronous: true
+            // Must match HeroLogo's: sourceSize is part of the cache key.
+            sourceSize.width: frame.logoWidth
+            sourceSize.height: frame.logoHeight
+            visible: status === Image.Ready
+        }
+
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.dp(Theme.edgeMargin)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: frame.captionBottom
+            width: Theme.dp(1000)
+            visible: String(frame.logoSource) === "" || logo.status === Image.Error
+            text: frame.title
+            color: Theme.text
+            font.family: Theme.sans
+            font.weight: Font.Bold
+            font.pixelSize: Theme.dp(58)
+            elide: Text.ElideRight
+        }
     }
 }

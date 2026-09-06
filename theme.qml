@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import "core"
+import "sound"
 import "ui"
 
 FocusScope {
@@ -49,13 +50,13 @@ FocusScope {
             activePage.forceActiveFocus();
     }
 
-    function launchGame(game, artItem) {
+    function launchGame(game) {
         if (!game || launchOverlay.running)
             return;
         launching = true;
         Sound.enter();
         Sound.launch();
-        launchOverlay.begin(game, artItem);
+        launchOverlay.begin(game);
     }
 
     function openMenu(game, anchor) {
@@ -331,7 +332,7 @@ FocusScope {
     ContextMenu {
         id: contextMenu
         anchors.fill: parent
-        onPlayRequested: root.launchGame(game, art)
+        onPlayRequested: root.launchGame(game)
         onDetailRequested: root.openDetail(game)
         onFavouriteRequested: root.toggleFavourite(game)
         onClosed: {
@@ -359,7 +360,7 @@ FocusScope {
         Connections {
             target: detailLoader.item
             ignoreUnknownSignals: true
-            function onLaunchRequested(game) { root.launchGame(game, heroFrame); }
+            function onLaunchRequested(game) { root.launchGame(game); }
             function onCloseRequested() { root.closeDetail(); }
         }
 
@@ -431,6 +432,6 @@ FocusScope {
         holdTimer.stop();
         if (root.launching || root.detailOpen || root.menuOpen || !root.activePage)
             return;
-        launchGame(root.activePage.currentGame, root.activePage.focusedArtItem);
+        launchGame(root.activePage.currentGame);
     }
 }

@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import "../core"
+import "../sound"
 
 // The game menu a held A opens: a popover beside the focused cover, which stays
 // lit above the scrim as a live copy so its ring and badge come with it.

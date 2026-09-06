@@ -40,15 +40,27 @@ tab is left or a game launches; Favourites prunes its hollow cards there.
 
 ## Sample game
 
-`tools/sample` installs a stand-in game into the real library: it sleeps like
-a game loading, holds a fullscreen mpv window, then exits, with no Lutris
-behind it. Launch it from Pegasus to see the launch flow and splash end to
-end. The home rail only lists played games, so the first run starts from the
-Library tab.
+`tools/sample` installs a stand-in game: it sleeps like a game loading, holds
+a fullscreen mpv window, then exits, with no Lutris behind it. Launch it from
+Pegasus to see the launch flow and splash end to end. The home rail only lists
+played games, so the first run starts from the Library tab. It lives in its
+own tree and a metafile, never in `pegasus-library` or `game_dirs.txt`:
+`pegasus-sync` wipes both of anything it did not write.
+
+## Launch
+
+Launching is a two-process handover: `ui/LaunchOverlay.qml` rises into the
+`ui/LaunchFrame.qml` poster and fades it to plain ground before `launch()`,
+then Pegasus's `game-start` hook runs `launch/Splash.qml` in a separate `qml`
+process that opens on ground and fades the same poster back up. The dip is
+deliberate: under GNOME the compositor animates Pegasus's window closing and
+the splash's opening, and black on black is the only handover it cannot
+expose. The splash's Qt has no QtMultimedia and no wayland plugin, so nothing
+it imports may pull those in.
 
 ## Sounds
 
-`core/Sound.qml` plays one 16-bit WAV per event from `assets/sounds`; call
+`sound/Sound.qml` plays one 16-bit WAV per event from `assets/sounds`; call
 sites sit in the key handlers, never in `onCurrentIndexChanged`, so
 programmatic moves stay silent. `tools/sounds` is the source of truth for the
 files: `tools/sounds final` regenerates `assets/sounds` from the picks recorded

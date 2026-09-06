@@ -1,6 +1,7 @@
 import QtQuick 2.15
 import SortFilterProxyModel 0.2
 import "../core"
+import "../sound"
 import "../core/Format.js" as Format
 import "../ui"
 
