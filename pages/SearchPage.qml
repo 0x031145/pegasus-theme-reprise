@@ -277,13 +277,11 @@ FocusScope {
                         elide: Text.ElideRight
                     }
 
-                    Text {
-                        width: parent.width
-                        text: model.collections.count > 0 ? model.collections.get(0).name : ""
+                    PlatformIcon {
+                        game: model.modelData
+                        size: Theme.dp(20)
+                        labelSize: Theme.dp(20)
                         color: resultRow.selected ? Qt.rgba(0.063, 0.067, 0.086, 0.55) : Theme.textMuted
-                        font.family: Theme.sans
-                        font.pixelSize: Theme.dp(20)
-                        elide: Text.ElideRight
                     }
                 }
 

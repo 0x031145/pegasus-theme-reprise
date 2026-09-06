@@ -22,16 +22,16 @@ Row {
         }
     }
 
-    Text {
-        id: collectionText
-        visible: root.showCollection && text !== ""
-        text: root.game && root.game.collections.count > 0 ? root.game.collections.get(0).name : ""
+    PlatformIcon {
+        id: platform
+        visible: root.showCollection && root.game !== null && root.game.collections.count > 0
+        game: root.game
+        size: Theme.dp(28)
         color: Theme.textSecondary
-        font.family: Theme.sans
-        font.pixelSize: Theme.dp(24)
+        anchors.verticalCenter: parent.verticalCenter
     }
 
-    Loader { sourceComponent: collectionText.visible && (root.showYear ? yearText.visible : playText.visible) ? dot : null; anchors.verticalCenter: collectionText.verticalCenter }
+    Loader { sourceComponent: platform.visible && (yearText.visible || playText.visible || lastText.visible) ? dot : null; anchors.verticalCenter: parent.verticalCenter }
 
     Text {
         id: yearText
@@ -40,9 +40,10 @@ Row {
         color: Theme.textSecondary
         font.family: Theme.sans
         font.pixelSize: Theme.dp(24)
+        anchors.verticalCenter: parent.verticalCenter
     }
 
-    Loader { sourceComponent: yearText.visible && playText.visible ? dot : null; anchors.verticalCenter: collectionText.verticalCenter }
+    Loader { sourceComponent: yearText.visible && (playText.visible || lastText.visible) ? dot : null; anchors.verticalCenter: parent.verticalCenter }
 
     Text {
         id: playText
@@ -51,15 +52,18 @@ Row {
         color: Theme.text
         font.family: Theme.sans
         font.pixelSize: Theme.dp(24)
+        anchors.verticalCenter: parent.verticalCenter
     }
 
-    Loader { sourceComponent: playText.visible ? dot : null; anchors.verticalCenter: collectionText.verticalCenter }
+    Loader { sourceComponent: playText.visible && lastText.visible ? dot : null; anchors.verticalCenter: parent.verticalCenter }
 
     Text {
+        id: lastText
         visible: text !== ""
         text: root.game ? Format.lastPlayed(root.game.lastPlayed) : ""
         color: Theme.textSecondary
         font.family: Theme.sans
         font.pixelSize: Theme.dp(24)
+        anchors.verticalCenter: parent.verticalCenter
     }
 }

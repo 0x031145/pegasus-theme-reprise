@@ -28,6 +28,8 @@ QtObject {
     readonly property real tabBarHeight: 96
     readonly property real hintBarHeight: 92
     readonly property real edgeMargin: 80
+    readonly property real heroBand: 610
+    readonly property real heroDetail: 620
 
     readonly property int durQuick: 160
     readonly property int durDismiss: 200

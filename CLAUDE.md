@@ -14,3 +14,6 @@ never touches the working tree or the live `stats.db`.
     tools/shot --setup 'console.log(api.allGames.count)' --keep
 
 `--keep` prints the scratch path so `run.log` can be read for QML warnings.
+
+`root.openDetail(g)` lays the page out on the next tick, so drive
+`detailLoader.item.goTo(n)` from a `Timer` inside `--setup` when probing it.

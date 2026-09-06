@@ -35,6 +35,9 @@ FocusScope {
     }
 
     function closeDetail() {
+        // Scroll home first, so the hero rides back down through the fade instead of popping.
+        if (detailLoader.item)
+            detailLoader.item.reset();
         detailOpen = false;
         // Qt clears the loader's focus from C++ without re-evaluating the binding.
         if (activePage)
@@ -50,6 +53,13 @@ FocusScope {
 
     property bool launching: false
     readonly property bool pageOwnsBackdrop: activePage ? activePage.ownsBackdrop : false
+
+    // One hero for home and detail: the same art item survives the page switch,
+    // so opening details is a rise, not a crossfade.
+    readonly property bool heroActive: detailOpen || pageOwnsBackdrop
+    readonly property real heroHeight: detailOpen ? Theme.dp(Theme.heroDetail)
+                                                  : Theme.dp(Theme.tabBarHeight + Theme.heroBand)
+    readonly property real detailScroll: detailLoader.item ? detailLoader.item.scrollY : 0
 
     property real scrimTop: activePage ? activePage.scrimTop : 0
     property real scrimMid: activePage ? activePage.scrimMid : 0
@@ -83,9 +93,80 @@ FocusScope {
     }
 
     Item {
+        id: heroFrame
+
+        // Scrolling the detail page pulls the hero up at half speed and dims it.
+        y: -root.detailScroll * 0.45
+        width: parent.width
+        height: root.heroHeight
+        clip: true
+        opacity: root.heroActive && !root.launching ? 1.0 : 0.0
+        visible: opacity > 0.01
+
+        // Under the tab bar the art fades right out; on the detail page there is
+        // nothing above it, so it only settles.
+        property real topA: root.detailOpen ? 0.30 : 1.00
+        property real topB: root.detailOpen ? 0.12 : 0.62
+        property real topEnd: root.detailOpen ? 0.30 : 0.36
+        property real bottomA: root.detailOpen ? 0.80 : 0.55
+        property real sideA: root.detailOpen ? 0.72 : 0.92
+        property real sideB: root.detailOpen ? 0.36 : 0.66
+
+        Behavior on height { NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic } }
+        Behavior on opacity {
+            NumberAnimation {
+                duration: root.launching ? Theme.durLaunch : Theme.durScene
+                easing.type: root.launching ? Easing.InOutQuad : Easing.OutCubic
+            }
+        }
+        Behavior on topA { NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic } }
+        Behavior on topB { NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic } }
+        Behavior on topEnd { NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic } }
+        Behavior on bottomA { NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic } }
+        Behavior on sideA { NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic } }
+        Behavior on sideB { NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic } }
+
+        BackgroundStage {
+            anchors.fill: parent
+            source: root.focusedGame ? root.focusedGame.assets.background : ""
+            blurRadius: 0
+            zoomEnabled: false
+            overscan: 1.06
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.00; color: Qt.rgba(0.055, 0.059, 0.075, heroFrame.sideA) }
+                GradientStop { position: 0.38; color: Qt.rgba(0.055, 0.059, 0.075, heroFrame.sideB) }
+                GradientStop { position: 0.74; color: Qt.rgba(0.055, 0.059, 0.075, 0.10) }
+                GradientStop { position: 1.00; color: Qt.rgba(0.055, 0.059, 0.075, 0.00) }
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.00; color: Qt.rgba(0.055, 0.059, 0.075, heroFrame.topA) }
+                GradientStop { position: 0.14; color: Qt.rgba(0.055, 0.059, 0.075, heroFrame.topB) }
+                GradientStop { position: heroFrame.topEnd; color: Qt.rgba(0.055, 0.059, 0.075, 0.00) }
+                GradientStop { position: 0.80; color: Qt.rgba(0.055, 0.059, 0.075, heroFrame.bottomA) }
+                GradientStop { position: 1.00; color: Theme.ground }
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.rgba(0.055, 0.059, 0.075, Math.min(0.88, root.detailScroll / Theme.dp(520)))
+        }
+    }
+
+    Item {
         anchors.fill: parent
-        opacity: root.launching ? 0.0 : (root.detailOpen ? 0.0 : 1.0)
-        scale: root.detailOpen ? 1.04 : 1.0
+        opacity: (root.launching || root.detailOpen) ? 0.0 : 1.0
+        transform: Translate { y: root.detailOpen ? -Theme.dp(36) : 0
+                               Behavior on y { NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic } } }
         visible: opacity > 0.01
 
         Behavior on opacity {
@@ -93,9 +174,6 @@ FocusScope {
                 duration: root.launching ? Theme.durLaunch : Theme.durScene
                 easing.type: root.launching ? Easing.InOutQuad : Easing.OutCubic
             }
-        }
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic }
         }
 
         Rectangle {
@@ -210,8 +288,9 @@ FocusScope {
         active: root.detailOpen || detailLoader.opacity > 0.01
         source: "pages/DetailPage.qml"
         focus: root.detailOpen
-        opacity: root.detailOpen ? 1.0 : 0.0
-        scale: root.detailOpen ? 1.0 : 0.94
+        opacity: root.detailOpen && !root.launching ? 1.0 : 0.0
+        transform: Translate { y: root.detailOpen ? 0 : Theme.dp(48)
+                               Behavior on y { NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic } } }
 
         onLoaded: {
             item.game = Qt.binding(function() { return root.detailGame; });
@@ -221,15 +300,15 @@ FocusScope {
         Connections {
             target: detailLoader.item
             ignoreUnknownSignals: true
-            function onLaunchRequested(game, artItem) { root.launchGame(game, artItem); }
+            function onLaunchRequested(game) { root.launchGame(game, heroFrame); }
             function onCloseRequested() { root.closeDetail(); }
         }
 
         Behavior on opacity {
-            NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic }
-        }
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durScene; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                duration: root.launching ? Theme.durLaunch : Theme.durScene
+                easing.type: root.launching ? Easing.InOutQuad : Easing.OutCubic
+            }
         }
     }
 

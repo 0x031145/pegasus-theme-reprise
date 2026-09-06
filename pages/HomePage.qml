@@ -13,9 +13,9 @@ FocusScope {
 
     readonly property var currentGame: recent.count > 0 && rail.currentIndex >= 0
                                        ? recent.get(rail.currentIndex).modelData : null
-    // The hero lives in the band here, so the shell's full-window stage stands down.
+    // The shell paints the hero art behind this band, and stands its blurred stage down.
     readonly property bool ownsBackdrop: true
-    readonly property real backdropBlur: 10
+    readonly property real backdropBlur: 0
     readonly property real chromeScrim: 0
     readonly property real scrimTop: 0
     readonly property real scrimMid: 0
@@ -34,7 +34,7 @@ FocusScope {
 
     readonly property string playLabel: currentGame && currentGame.playTime > 0 ? "Continue" : "Play"
 
-    readonly property real bandHeight: Theme.dp(610)
+    readonly property real bandHeight: Theme.dp(Theme.heroBand)
     readonly property real railGapTop: Theme.dp(28)
     // Cards are authored at 240 and scaled to 176 when idle, but the slot is the
     // idle size — the focused card overhangs it and its neighbours step aside,
@@ -78,37 +78,6 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         height: page.bandHeight
-        clip: true
-
-        BackgroundStage {
-            anchors.fill: parent
-            source: page.currentGame ? page.currentGame.assets.background : ""
-            blurRadius: page.backdropBlur
-            // Only the sides show under the fitted layer, so less overscan is needed.
-            overscan: 1.05
-            fitted: true
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.00; color: Qt.rgba(0.055, 0.059, 0.075, 0.92) }
-                GradientStop { position: 0.38; color: Qt.rgba(0.055, 0.059, 0.075, 0.66) }
-                GradientStop { position: 0.74; color: Qt.rgba(0.055, 0.059, 0.075, 0.10) }
-                GradientStop { position: 1.00; color: Qt.rgba(0.055, 0.059, 0.075, 0.00) }
-            }
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0.000; color: Qt.rgba(0.055, 0.059, 0.075, 0.42) }
-                GradientStop { position: 0.260; color: Qt.rgba(0.055, 0.059, 0.075, 0.00) }
-                GradientStop { position: 0.820; color: Qt.rgba(0.055, 0.059, 0.075, 0.55) }
-                GradientStop { position: 1.000; color: Theme.ground }
-            }
-        }
 
         Item {
             anchors.left: parent.left
@@ -160,6 +129,7 @@ FocusScope {
 
                     PillButton {
                         ghost: true
+                        icon: "info"
                         label: "Details"
                         focused: heroActions.activeFocus && heroActions.index === 1
                         dimmed: heroActions.activeFocus && heroActions.index !== 1

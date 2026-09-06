@@ -6,25 +6,23 @@ Item {
     id: root
 
     property url source
+    // 0 paints the art directly; anything above routes it through one blur pass.
     property real blurRadius: 18
     property real darkAmount: 0.0
     property bool ambientEnabled: true
+    property bool zoomEnabled: true
     // How far the art is oversized past the frame, giving the drift room to run.
     property real overscan: 1.2
-    // Overlays a height-fitted copy; the cover layer below then only fills the sides.
-    property bool fitted: false
 
-    // No overscan on the fitted layer, so every percent of zoom is height off the art.
-    readonly property real fitZoom: 1.03
-    readonly property real fitDriftX: Theme.dp(30)
-
-    readonly property real zoomLow: 1.02
+    readonly property real zoomLow: zoomEnabled ? 1.02 : 1.0
     readonly property real zoomHigh: 1.10
 
     // At the shallowest zoom the overscan still has to cover the excursion, or
     // the drift walks an edge into frame.
     readonly property real driftRangeX: Math.min(Theme.dp(48), Math.max(0, (overscan * zoomLow - 1) * width / 2))
-    readonly property real driftRangeY: Math.min(Theme.dp(28), Math.max(0, (overscan * zoomLow - 1) * height / 2))
+    readonly property real driftRangeY: zoomEnabled
+        ? Math.min(Theme.dp(28), Math.max(0, (overscan * zoomLow - 1) * height / 2))
+        : 0
 
     // Which of the two layers is currently the visible one.
     property bool showA: true
@@ -84,6 +82,7 @@ Item {
                 asynchronous: true
                 cache: true
                 smooth: true
+                mipmap: true
                 opacity: root.showA ? 1.0 : 0.0
                 onStatusChanged: if (status === Image.Ready) root._commit(a)
 
@@ -99,6 +98,7 @@ Item {
                 asynchronous: true
                 cache: true
                 smooth: true
+                mipmap: true
                 opacity: root.showA ? 0.0 : 1.0
                 onStatusChanged: if (status === Image.Ready) root._commit(b)
 
@@ -111,7 +111,7 @@ Item {
             // into an obvious cycle. InOutQuad, because an eased-out leg stops dead
             // at the turnaround and reads as a stutter.
             SequentialAnimation {
-                running: root.ambientEnabled
+                running: root.ambientEnabled && root.zoomEnabled
                 // Off-screen it stops ticking; paused rather than stopped keeps the phase.
                 paused: running && !root.visible
                 loops: Animation.Infinite
@@ -130,7 +130,6 @@ Item {
 
             SequentialAnimation {
                 running: root.ambientEnabled
-                // Off-screen it stops ticking; paused rather than stopped keeps the phase.
                 paused: running && !root.visible
                 loops: Animation.Infinite
 
@@ -147,8 +146,7 @@ Item {
             }
 
             SequentialAnimation {
-                running: root.ambientEnabled
-                // Off-screen it stops ticking; paused rather than stopped keeps the phase.
+                running: root.ambientEnabled && root.zoomEnabled
                 paused: running && !root.visible
                 loops: Animation.Infinite
 
@@ -164,78 +162,30 @@ Item {
                 }
             }
         }
-
-        Item {
-            id: fitMotion
-
-            anchors.fill: parent
-            visible: root.fitted
-
-            transform: Translate { id: fitTranslate; x: -root.fitDriftX }
-
-            Repeater {
-                model: [a, b]
-
-                Image {
-                    anchors.fill: parent
-                    source: modelData.source
-                    fillMode: Image.PreserveAspectFit
-                    asynchronous: true
-                    // Mirrors the cover layer's already-animated crossfade.
-                    opacity: modelData.opacity
-                }
-            }
-
-            SequentialAnimation {
-                running: root.ambientEnabled && root.fitted
-                paused: running && !root.visible
-                loops: Animation.Infinite
-
-                NumberAnimation {
-                    target: fitMotion; property: "scale"
-                    from: 1.0; to: root.fitZoom
-                    duration: Theme.durZoom; easing.type: Easing.InOutQuad
-                }
-                NumberAnimation {
-                    target: fitMotion; property: "scale"
-                    from: root.fitZoom; to: 1.0
-                    duration: Theme.durZoom; easing.type: Easing.InOutQuad
-                }
-            }
-
-            SequentialAnimation {
-                running: root.ambientEnabled && root.fitted
-                paused: running && !root.visible
-                loops: Animation.Infinite
-
-                NumberAnimation {
-                    target: fitTranslate; property: "x"
-                    from: -root.fitDriftX; to: root.fitDriftX
-                    duration: Theme.durDriftX; easing.type: Easing.InOutQuad
-                }
-                NumberAnimation {
-                    target: fitTranslate; property: "x"
-                    from: root.fitDriftX; to: -root.fitDriftX
-                    duration: Theme.durDriftX; easing.type: Easing.InOutQuad
-                }
-            }
-        }
     }
 
     // One texture, one blur, for the whole backdrop — never one per delegate.
-    ShaderEffectSource {
-        id: motionTexture
+    Loader {
+        id: blur
         anchors.fill: parent
-        sourceItem: motionSource
-        live: true
-        hideSource: true
-    }
+        active: root.blurRadius > 0
 
-    FastBlur {
-        anchors.fill: parent
-        source: motionTexture
-        radius: Math.min(64, Theme.dp(root.blurRadius))
-        transparentBorder: true
+        sourceComponent: Item {
+            ShaderEffectSource {
+                id: motionTexture
+                anchors.fill: parent
+                sourceItem: motionSource
+                live: true
+                hideSource: true
+            }
+
+            FastBlur {
+                anchors.fill: parent
+                source: motionTexture
+                radius: Math.min(64, Theme.dp(root.blurRadius))
+                transparentBorder: true
+            }
+        }
     }
 
     Rectangle {

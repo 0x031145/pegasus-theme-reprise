@@ -5,9 +5,13 @@ Rectangle {
     id: root
 
     property string label: "Play"
+    // "play" | "info" | ""
+    property string icon: "play"
     property bool ghost: false
     property bool focused: false
     property bool dimmed: false
+
+    readonly property color ink: root.ghost ? Theme.text : Theme.onLight
 
     height: Theme.dp(78)
     width: content.width + Theme.dp(root.ghost ? 76 : 92)
@@ -41,13 +45,13 @@ Rectangle {
         spacing: Theme.dp(16)
 
         Canvas {
-            visible: !root.ghost
+            visible: root.icon === "play"
             width: Theme.dp(22); height: Theme.dp(24)
             anchors.verticalCenter: parent.verticalCenter
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
-                ctx.fillStyle = Theme.onLight;
+                ctx.fillStyle = root.ink;
                 ctx.beginPath();
                 ctx.moveTo(width * 0.09, 0);
                 ctx.lineTo(width, height / 2);
@@ -56,9 +60,35 @@ Rectangle {
                 ctx.fill();
             }
         }
+
+        Canvas {
+            visible: root.icon === "info"
+            width: Theme.dp(26); height: Theme.dp(26)
+            anchors.verticalCenter: parent.verticalCenter
+            onPaint: {
+                var ctx = getContext("2d");
+                ctx.reset();
+                var s = width / 24;
+                ctx.strokeStyle = root.ink;
+                ctx.fillStyle = root.ink;
+                ctx.lineWidth = 2 * s;
+                ctx.lineCap = "round";
+                ctx.beginPath();
+                ctx.arc(12 * s, 12 * s, 10 * s, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(12 * s, 11 * s);
+                ctx.lineTo(12 * s, 16.5 * s);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(12 * s, 7.6 * s, 1.3 * s, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
         Text {
             text: root.label
-            color: root.ghost ? Theme.text : Theme.onLight
+            color: root.ink
             font.family: Theme.sans
             font.weight: root.ghost ? Font.Medium : Font.DemiBold
             font.pixelSize: Theme.dp(root.ghost ? 25 : 27)
