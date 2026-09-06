@@ -183,11 +183,25 @@ FocusScope {
             }
         }
 
+        // Left unaccepted so the view's own navigation still moves the index.
+        Keys.onLeftPressed: {
+            event.accepted = false;
+            row.currentIndex > 0 ? Sound.tick() : Sound.edge();
+        }
+        Keys.onRightPressed: {
+            event.accepted = false;
+            row.currentIndex < row.count - 1 ? Sound.tick() : Sound.edge();
+        }
+        Keys.onUpPressed: Sound.edge()
+        Keys.onDownPressed: Sound.edge()
+
         Keys.onPressed: {
             if (api.keys.isFilters(event)) {
                 event.accepted = true;
-                if (page.currentGame)
+                if (page.currentGame) {
+                    Sound.favourite(false);
                     page.currentGame.favorite = false;
+                }
                 return;
             }
         }

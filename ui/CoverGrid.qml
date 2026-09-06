@@ -6,7 +6,9 @@ GridView {
 
     property int columns: 8
     property real gap: Theme.dp(28)
+    // While the selection is inactive another group owns the d-pad; keys fall through.
     property bool selectionActive: true
+    property bool escapesLeft: false
     readonly property real coverWidth: cellWidth - gap
     readonly property Item focusedArtItem: currentItem ? currentItem.artItem : null
 
@@ -42,8 +44,11 @@ GridView {
     // Setting currentIndex moves contentY synchronously, past any Behavior —
     // snapshot it, restore, animate.
     function moveCurrent(index) {
-        if (index < 0 || index >= count || index === currentIndex)
+        if (index < 0 || index >= count || index === currentIndex) {
+            Sound.edge();
             return;
+        }
+        Sound.tick();
         var from = contentY;
         currentIndex = index;
         var to = contentY;
@@ -69,21 +74,34 @@ GridView {
 
     // A ragged last row is short, so the step down clamps to the final cell.
     Keys.onDownPressed: {
-        if (Math.floor(currentIndex / columns) < lastRow)
+        if (!selectionActive)
+            event.accepted = false;
+        else if (Math.floor(currentIndex / columns) < lastRow)
             moveCurrent(Math.min(currentIndex + columns, count - 1));
         else
-            event.accepted = false;
+            Sound.edge();
     }
 
     Keys.onUpPressed: {
-        if (currentIndex >= columns)
+        if (selectionActive && currentIndex >= columns)
             moveCurrent(currentIndex - columns);
         else
             event.accepted = false;
     }
 
-    Keys.onLeftPressed: moveCurrent(currentIndex - 1)
-    Keys.onRightPressed: moveCurrent(currentIndex + 1)
+    Keys.onLeftPressed: {
+        if (!selectionActive || (escapesLeft && currentIndex % columns === 0))
+            event.accepted = false;
+        else
+            moveCurrent(currentIndex - 1);
+    }
+
+    Keys.onRightPressed: {
+        if (!selectionActive)
+            event.accepted = false;
+        else
+            moveCurrent(currentIndex + 1);
+    }
 
     delegate: Item {
         id: cell

@@ -38,6 +38,16 @@ FocusScope {
     readonly property real gridMargin: panePad - gap / 2
     readonly property real cellWidth: (width - spineWidth - Theme.dp(80) - gridMargin * 2) / columns
 
+    function stepCollection(step) {
+        var next = Math.max(0, Math.min(api.collections.count - 1, collectionIndex + step));
+        if (next === collectionIndex) {
+            Sound.edge();
+            return;
+        }
+        collectionIndex = next;
+        Sound.collection();
+    }
+
     function refreshSummary() {
         var games = activeCollection ? activeCollection.games : null;
         if (!games) {
@@ -66,6 +76,8 @@ FocusScope {
         grid.contentY = 0;
         refreshSummary();
     }
+
+    Keys.onUpPressed: Sound.edge()
 
     Item {
         id: spine
@@ -184,32 +196,39 @@ FocusScope {
             gap: page.gap
             cellWidth: page.cellWidth
             selectionActive: !page.spineFocused
+            escapesLeft: true
 
             topMargin: Math.max(0, (height - contentHeight) / 2)
 
             Keys.onPressed: {
-                if (event.key === Qt.Key_Left && currentIndex % page.columns === 0) {
+                if (event.key === Qt.Key_Left && !page.spineFocused) {
                     event.accepted = true;
+                    Sound.panel();
                     page.spineFocused = true;
                     return;
                 }
                 if (page.spineFocused) {
                     if (event.key === Qt.Key_Right) {
                         event.accepted = true;
+                        Sound.panel();
                         page.spineFocused = false;
                         return;
                     }
-                    if (event.key === Qt.Key_Up) {
+                    if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
                         event.accepted = true;
-                        page.collectionIndex = Math.max(0, page.collectionIndex - 1);
+                        page.stepCollection(event.key === Qt.Key_Up ? -1 : 1);
                         return;
                     }
-                    if (event.key === Qt.Key_Down) {
+                    if (api.keys.isCancel(event)) {
                         event.accepted = true;
-                        page.collectionIndex = Math.min(api.collections.count - 1, page.collectionIndex + 1);
+                        Sound.cancel();
+                        page.spineFocused = false;
                         return;
                     }
-                    event.accepted = !api.keys.isAccept(event) && !api.keys.isDetails(event);
+                    if (event.key === Qt.Key_Left)
+                        Sound.edge();
+                    event.accepted = !api.keys.isAccept(event) && !api.keys.isDetails(event)
+                                     && !api.keys.isPrevPage(event) && !api.keys.isNextPage(event);
                 }
             }
         }

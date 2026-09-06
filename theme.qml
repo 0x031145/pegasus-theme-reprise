@@ -7,6 +7,8 @@ FocusScope {
 
     focus: true
 
+    Component.onCompleted: Sound.preload()
+
     readonly property var tabNames: ["Home", "Library", "Collections", "Favourites", "Search"]
     property int tabIndex: 0
     property bool detailOpen: false
@@ -30,11 +32,13 @@ FocusScope {
     function openDetail(game) {
         if (!game)
             return;
+        Sound.enter();
         detailGame = game;
         detailOpen = true;
     }
 
     function closeDetail() {
+        Sound.cancel();
         // Scroll home first, so the hero rides back down through the fade instead of popping.
         if (detailLoader.item)
             detailLoader.item.reset();
@@ -48,6 +52,8 @@ FocusScope {
         if (!game || launchOverlay.running)
             return;
         launching = true;
+        Sound.enter();
+        Sound.launch();
         launchOverlay.begin(game, artItem);
     }
 
@@ -328,11 +334,13 @@ FocusScope {
 
         if (api.keys.isPrevPage(event)) {
             event.accepted = true;
+            Sound.space();
             goToTab(root.tabIndex - 1);
             return;
         }
         if (api.keys.isNextPage(event)) {
             event.accepted = true;
+            Sound.space();
             goToTab(root.tabIndex + 1);
             return;
         }
@@ -350,6 +358,7 @@ FocusScope {
         }
         if (api.keys.isCancel(event) && root.tabIndex !== 0) {
             event.accepted = true;
+            Sound.cancel();
             goToTab(0);
             return;
         }

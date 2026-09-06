@@ -17,3 +17,15 @@ never touches the working tree or the live `stats.db`.
 
 `root.openDetail(g)` lays the page out on the next tick, so drive
 `detailLoader.item.goTo(n)` from a `Timer` inside `--setup` when probing it.
+
+`--keys "Right Right Up E"` injects presses after setup and logs every sound
+that fires as `snd <name>`, so navigation and its audio can be checked without
+a screen. Return is only injected where a page consumes it.
+
+## Sounds
+
+`core/Sound.qml` plays one 16-bit WAV per event from `assets/sounds`; call
+sites sit in the key handlers, never in `onCurrentIndexChanged`, so
+programmatic moves stay silent. `tools/sounds` is the source of truth for the
+files: `tools/sounds final` regenerates `assets/sounds` from the picks recorded
+in it, `tools/sounds candidates DIR` renders every variant for auditioning.

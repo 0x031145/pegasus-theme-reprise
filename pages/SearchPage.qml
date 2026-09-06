@@ -374,9 +374,18 @@ FocusScope {
             NumberAnimation { duration: Theme.durDismiss; easing.type: Easing.OutCubic }
         }
 
-        onCharEntered: page.query += value
-        onBackspaced: page.query = page.query.slice(0, -1)
-        onCleared: page.query = ""
+        onCharEntered: {
+            Sound.type();
+            page.query += value;
+        }
+        onBackspaced: {
+            Sound.backspace();
+            page.query = page.query.slice(0, -1);
+        }
+        onCleared: {
+            Sound.backspace();
+            page.query = "";
+        }
     }
 
     Keys.onPressed: {
@@ -388,34 +397,52 @@ FocusScope {
             }
             if (api.keys.isDetails(event)) {
                 event.accepted = true;
+                Sound.backspace();
                 page.query = page.query.slice(0, -1);
                 return;
             }
             if (api.keys.isFilters(event) || api.keys.isCancel(event)) {
                 event.accepted = true;
+                api.keys.isCancel(event) ? Sound.cancel() : Sound.panel();
                 page.keyboardOpen = false;
                 return;
             }
-            if (event.key === Qt.Key_Left)  { event.accepted = true; keyboard.move(0, -1); return; }
-            if (event.key === Qt.Key_Right) { event.accepted = true; keyboard.move(0, 1); return; }
-            if (event.key === Qt.Key_Up)    { event.accepted = true; keyboard.move(-1, 0); return; }
-            if (event.key === Qt.Key_Down)  { event.accepted = true; keyboard.move(1, 0); return; }
+            var moved = null;
+            if (event.key === Qt.Key_Left)  moved = keyboard.move(0, -1);
+            if (event.key === Qt.Key_Right) moved = keyboard.move(0, 1);
+            if (event.key === Qt.Key_Up)    moved = keyboard.move(-1, 0);
+            if (event.key === Qt.Key_Down)  moved = keyboard.move(1, 0);
+            if (moved !== null) {
+                event.accepted = true;
+                moved ? Sound.kbtick() : Sound.edge();
+            }
             return;
         }
 
         if (api.keys.isFilters(event)) {
             event.accepted = true;
+            Sound.panel();
             page.keyboardOpen = true;
             return;
         }
         if (event.key === Qt.Key_Up) {
             event.accepted = true;
-            results.decrementCurrentIndex();
+            if (results.currentIndex > 0) {
+                Sound.tick();
+                results.decrementCurrentIndex();
+            } else {
+                Sound.edge();
+            }
             return;
         }
         if (event.key === Qt.Key_Down) {
             event.accepted = true;
-            results.incrementCurrentIndex();
+            if (results.currentIndex < results.count - 1) {
+                Sound.tick();
+                results.incrementCurrentIndex();
+            } else {
+                Sound.edge();
+            }
             return;
         }
     }

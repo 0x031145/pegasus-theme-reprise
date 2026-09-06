@@ -117,6 +117,16 @@ FocusScope {
 
                 property int index: 0
 
+                function step(d) {
+                    var next = Math.max(0, Math.min(1, index + d));
+                    if (next === index) {
+                        Sound.edge();
+                        return;
+                    }
+                    index = next;
+                    Sound.tick();
+                }
+
                 Row {
                     id: buttons
                     spacing: Theme.dp(20)
@@ -136,9 +146,13 @@ FocusScope {
                     }
                 }
 
-                Keys.onLeftPressed: heroActions.index = Math.max(0, heroActions.index - 1)
-                Keys.onRightPressed: heroActions.index = Math.min(1, heroActions.index + 1)
-                Keys.onDownPressed: rail.forceActiveFocus()
+                Keys.onLeftPressed: heroActions.step(-1)
+                Keys.onRightPressed: heroActions.step(1)
+                Keys.onUpPressed: Sound.edge()
+                Keys.onDownPressed: {
+                    Sound.panel();
+                    rail.forceActiveFocus();
+                }
 
                 Keys.onPressed: {
                     if (api.keys.isAccept(event) && heroActions.index === 1) {
@@ -148,6 +162,7 @@ FocusScope {
                     }
                     if (api.keys.isCancel(event)) {
                         event.accepted = true;
+                        Sound.cancel();
                         rail.forceActiveFocus();
                         return;
                     }
@@ -209,7 +224,20 @@ FocusScope {
             onWidthChanged: slideToCurrent()
             onCountChanged: slideToCurrent()
 
-            Keys.onUpPressed: heroActions.forceActiveFocus()
+            // Left unaccepted so the view's own navigation still moves the index.
+            Keys.onLeftPressed: {
+                event.accepted = false;
+                rail.currentIndex > 0 ? Sound.tick() : Sound.edge();
+            }
+            Keys.onRightPressed: {
+                event.accepted = false;
+                rail.currentIndex < rail.count - 1 ? Sound.tick() : Sound.edge();
+            }
+            Keys.onUpPressed: {
+                Sound.panel();
+                heroActions.forceActiveFocus();
+            }
+            Keys.onDownPressed: Sound.edge()
 
             Behavior on contentX {
                 NumberAnimation { duration: Theme.durNudge; easing.type: Easing.OutQuint }

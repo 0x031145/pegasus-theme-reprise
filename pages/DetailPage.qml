@@ -95,11 +95,12 @@ FocusScope {
         scrollTo(sectionTop(which));
     }
 
+    // Both return what moved: "section", "scroll" or "" — the sound follows it.
     function stepDown() {
         if (section === 0) {
-            if (hasAbout) goTo(1);
-            else if (hasShots) goTo(2);
-            return;
+            if (hasAbout) { goTo(1); return "section"; }
+            if (hasShots) { goTo(2); return "section"; }
+            return "";
         }
         if (section === 1) {
             // A long description is read before the page moves on past it.
@@ -107,26 +108,44 @@ FocusScope {
             var viewBottom = flick.contentY + flick.height - hintBar.height;
             if (aboutBottom > viewBottom + 1) {
                 scrollTo(Math.min(flick.contentY + Theme.dp(320), aboutBottom - flick.height + hintBar.height));
-                return;
+                return "scroll";
             }
-            if (hasShots)
-                goTo(2);
+            if (hasShots) { goTo(2); return "section"; }
         }
+        return "";
     }
 
     function stepUp() {
         if (section === 2) {
-            if (hasAbout) goTo(1);
-            else goTo(0);
-            return;
+            goTo(hasAbout ? 1 : 0);
+            return "section";
         }
         if (section === 1) {
             if (flick.contentY > sectionTop(1) + 1) {
                 scrollTo(Math.max(sectionTop(1), flick.contentY - Theme.dp(320)));
-                return;
+                return "scroll";
             }
             goTo(0);
+            return "section";
         }
+        return "";
+    }
+
+    function stepSound(moved) {
+        if (moved === "section") Sound.panel();
+        else if (moved === "scroll") Sound.tick();
+        else Sound.edge();
+    }
+
+    function toggleFavourite() {
+        game.favorite = !game.favorite;
+        Sound.favourite(game.favorite);
+    }
+
+    function stepShot(step) {
+        var next = Math.max(0, Math.min(screenshots.length - 1, shotIndex + step));
+        next === shotIndex ? Sound.edge() : Sound.tick();
+        shotIndex = next;
     }
 
     Flickable {
@@ -545,12 +564,12 @@ FocusScope {
 
         if (page.lightbox) {
             event.accepted = true;
-            if (api.keys.isCancel(event) || api.keys.isAccept(event))
+            if (api.keys.isCancel(event) || api.keys.isAccept(event)) {
+                Sound.cancel();
                 page.lightbox = false;
-            else if (event.key === Qt.Key_Left)
-                page.shotIndex = Math.max(0, page.shotIndex - 1);
-            else if (event.key === Qt.Key_Right)
-                page.shotIndex = Math.min(page.screenshots.length - 1, page.shotIndex + 1);
+            } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                page.stepShot(event.key === Qt.Key_Left ? -1 : 1);
+            }
             return;
         }
 
@@ -558,18 +577,20 @@ FocusScope {
             event.accepted = true;
             if (!page.game)
                 return;
-            if (page.section === 2)
+            if (page.section === 2) {
+                Sound.enter();
                 page.lightbox = true;
-            else if (page.section === 0 && page.actionIndex === 1)
-                page.game.favorite = !page.game.favorite;
-            else
+            } else if (page.section === 0 && page.actionIndex === 1) {
+                page.toggleFavourite();
+            } else {
                 page.launchRequested(page.game);
+            }
             return;
         }
         if (api.keys.isFilters(event)) {
             event.accepted = true;
             if (page.game)
-                page.game.favorite = !page.game.favorite;
+                page.toggleFavourite();
             return;
         }
         if (api.keys.isCancel(event)) {
@@ -579,21 +600,26 @@ FocusScope {
         }
         if (event.key === Qt.Key_Down) {
             event.accepted = true;
-            page.stepDown();
+            page.stepSound(page.stepDown());
             return;
         }
         if (event.key === Qt.Key_Up) {
             event.accepted = true;
-            page.stepUp();
+            page.stepSound(page.stepUp());
             return;
         }
         if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
             event.accepted = true;
             var step = event.key === Qt.Key_Left ? -1 : 1;
-            if (page.section === 0)
-                page.actionIndex = Math.max(0, Math.min(1, page.actionIndex + step));
-            else if (page.section === 2)
-                page.shotIndex = Math.max(0, Math.min(page.screenshots.length - 1, page.shotIndex + step));
+            if (page.section === 0) {
+                var next = Math.max(0, Math.min(1, page.actionIndex + step));
+                next === page.actionIndex ? Sound.edge() : Sound.tick();
+                page.actionIndex = next;
+            } else if (page.section === 2) {
+                page.stepShot(step);
+            } else {
+                Sound.edge();
+            }
             return;
         }
         // Menu key must reach Pegasus's own main menu.

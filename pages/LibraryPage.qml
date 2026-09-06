@@ -32,10 +32,12 @@ FocusScope {
     function cycleCollection(step) {
         var n = api.collections.count + 1;
         collectionIndex = (collectionIndex + step + n) % n;
+        Sound.collection();
     }
 
     function cycleSort(step) {
         sortMode = (sortMode + step + sortNames.length) % sortNames.length;
+        Sound.sort();
     }
 
     readonly property var sortNames: ["Last played", "Title", "Playtime", "Released"]
@@ -136,6 +138,16 @@ FocusScope {
 
             property int index: 0
 
+            function step(d) {
+                var next = Math.max(0, Math.min(1, index + d));
+                if (next === index) {
+                    Sound.edge();
+                    return;
+                }
+                index = next;
+                Sound.tick();
+            }
+
             Row {
                 id: chips
                 spacing: Theme.dp(14)
@@ -153,9 +165,13 @@ FocusScope {
                 }
             }
 
-            Keys.onLeftPressed: chipBar.index = Math.max(0, chipBar.index - 1)
-            Keys.onRightPressed: chipBar.index = Math.min(1, chipBar.index + 1)
-            Keys.onDownPressed: grid.forceActiveFocus()
+            Keys.onLeftPressed: chipBar.step(-1)
+            Keys.onRightPressed: chipBar.step(1)
+            Keys.onUpPressed: Sound.edge()
+            Keys.onDownPressed: {
+                Sound.panel();
+                grid.forceActiveFocus();
+            }
 
             Keys.onPressed: {
                 if (api.keys.isAccept(event)) {
@@ -168,6 +184,7 @@ FocusScope {
                 }
                 if (api.keys.isCancel(event)) {
                     event.accepted = true;
+                    Sound.cancel();
                     grid.forceActiveFocus();
                     return;
                 }
@@ -212,5 +229,8 @@ FocusScope {
         }
     }
 
-    Keys.onUpPressed: chipBar.forceActiveFocus()
+    Keys.onUpPressed: {
+        Sound.panel();
+        chipBar.forceActiveFocus();
+    }
 }

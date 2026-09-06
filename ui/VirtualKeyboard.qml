@@ -61,13 +61,17 @@ Item {
         if (dRow !== 0) {
             var nextRow = rowIndex + dRow;
             if (nextRow < 0 || nextRow >= rows.length)
-                return;
+                return false;
             var ratio = colIndex / Math.max(1, rows[rowIndex].keys.length - 1);
             rowIndex = nextRow;
             colIndex = Math.round(ratio * (rows[nextRow].keys.length - 1));
-            return;
+            return true;
         }
-        colIndex = Math.max(0, Math.min(rows[rowIndex].keys.length - 1, colIndex + dCol));
+        var nextCol = Math.max(0, Math.min(rows[rowIndex].keys.length - 1, colIndex + dCol));
+        if (nextCol === colIndex)
+            return false;
+        colIndex = nextCol;
+        return true;
     }
 
     Rectangle {
