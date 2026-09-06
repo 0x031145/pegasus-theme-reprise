@@ -22,6 +22,14 @@ never touches the working tree or the live `stats.db`.
 that fires as `snd <name>`, so navigation and its audio can be checked without
 a screen. Return is only injected where a page consumes it.
 
+## Sample game
+
+`tools/sample` installs a stand-in game into the real library: it sleeps like
+a game loading, holds a fullscreen mpv window, then exits, with no Lutris
+behind it. Launch it from Pegasus to see the launch flow and splash end to
+end. The home rail only lists played games, so the first run starts from the
+Library tab.
+
 ## Sounds
 
 `core/Sound.qml` plays one 16-bit WAV per event from `assets/sounds`; call
