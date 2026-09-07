@@ -222,6 +222,17 @@ FocusScope {
                 page.cycleSort(1);
                 return;
             }
+            // Pegasus turns every trigger axis sample into a fresh press, so a
+            // squeeze arrives as a burst of them and only its release is single.
+            if (api.keys.isPageUp(event) || api.keys.isPageDown(event)) {
+                event.accepted = true;
+                return;
+            }
+        }
+
+        Keys.onReleased: {
+            if (event.isAutoRepeat)
+                return;
             if (api.keys.isPageUp(event)) {
                 event.accepted = true;
                 page.cycleCollection(-1);

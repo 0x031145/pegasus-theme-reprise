@@ -90,6 +90,15 @@ if keys:
                                || (p.hints.length > 0 && p.hints[0].label === "Change")));
                 if (k === "Return" && !safe) { console.log("probe: skipped Return, it would launch"); return; }
                 if (k === "Wait") return;
+                if (k.indexOf("Hold:") === 0 || k.indexOf("Release:") === 0) {
+                    var part = k.split(":");
+                    if (part[1] === "Return") { console.log("probe: skipped " + k + ", use bare Hold/Release"); return; }
+                    if (probeKeys[part[1]] === undefined) { console.log("probe: unknown key " + k); return; }
+                    console.log("key " + k);
+                    if (part[0] === "Hold") probeEv.keyPress(probeKeys[part[1]], 0, -1);
+                    else probeEv.keyRelease(probeKeys[part[1]], 0, -1);
+                    return;
+                }
                 if (k === "Hold") { console.log("key Hold"); probeEv.keyPress(Qt.Key_Return, 0, -1); return; }
                 if (k === "Release") {
                     if (!root.menuOpen) { console.log("probe: skipped Release, it would launch"); return; }

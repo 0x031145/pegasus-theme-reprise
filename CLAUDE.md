@@ -23,7 +23,9 @@ that fires as `snd <name>`, so navigation and its audio can be checked without
 a screen. Return is only injected where a page consumes it. `Hold` presses A
 and leaves it down, `Wait` idles one beat and `Release` lets go, so
 `--keys "Hold Wait Wait Wait Wait Wait Wait Wait Wait Release"` opens the game
-menu; Return is then allowed on any menu item but the first.
+menu; Return is then allowed on any menu item but the first. `Hold:<key>` and
+`Release:<key>` do the same for any other probe key, which is how a trigger
+burst is reproduced: `--keys "Hold:PgDown Hold:PgDown Release:PgDown"`.
 
 Screenshots are 4K PNGs that take over a second to decode, so probe the
 lightbox with `--delay 5000`.
@@ -35,8 +37,11 @@ past it opens `ui/ContextMenu.qml` beside the page's `menuAnchor` instead. A
 page that acts on A itself (a hero button, the search keyboard, the Library
 tile) accepts the press, so the release never reaches the shell. Pegasus
 repeats a held button as release/press pairs flagged auto-repeat; new handlers
-must skip those. A page may expose `leave()`, which the shell calls when its
-tab is left or a game launches; Favourites prunes its hollow cards there.
+must skip those. L2 and R2 come from an analog axis that Pegasus turns into a
+fresh press per sample, so one squeeze is a burst of presses and a single
+release: act on the release, as the Library grid does for the collection. A
+page may expose `leave()`, which the shell calls when its tab is left or a game
+launches; Favourites prunes its hollow cards there.
 
 ## Sample game
 
