@@ -67,18 +67,18 @@ It looks best with the full set, which is what SteamGridDB scrapers produce.
 
 ![A game's details: its logo over its own artwork, then playtime, description and credits](docs/screenshots/detail.png)
 
-Collections are labelled by a mark matching their `shortname`, and fall back to
-the collection's name as text. Reprise ships seventeen, covering Windows, macOS,
-Linux, Steam and most PlayStation and Nintendo hardware. Retro shortnames like
-`snes` or `genesis` show their collection name instead, since no free icon set
-carries those marks. To add your own, drop `<shortname>.svg` into
+A collection is labelled by the mark matching its `shortname`, and shows its
+name as text when there is none. Reprise ships seventeen, covering Windows,
+macOS, Linux, Steam and most PlayStation and Nintendo hardware. Retro shortnames
+like `snes` or `genesis` show their collection name instead, since no free icon
+set carries those marks. To add your own, drop `<shortname>.svg` into
 `assets/platforms/`.
 
 ## The home rail
 
 The rail lists what you have played, most recent first. Until five games have a
-play count, it stands in the twelve most recently released titles instead and
-says so above the rail, so the first launch is not an empty screen.
+play count, it shows the twelve most recently released titles instead and says
+so above the rail, so the first launch is not an empty screen.
 
 ## Launch splash (optional, Linux)
 
