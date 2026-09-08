@@ -8,7 +8,7 @@ Each takes `--help`.
 Facts the tree does not confess:
 
 - Offscreen has no vsync, so the QML clock runs near three times wall time and
-  every `--delay`, `--settle` and `--warmup` reads high.
+  every `--delay`, `--settle`, `--warmup` and `--key-gap` reads high.
 - The dip to plain ground before `launch()` is deliberate, not a flicker: under
   GNOME the compositor animates Pegasus closing and the splash opening, and
   black on black is the only handover it cannot expose.

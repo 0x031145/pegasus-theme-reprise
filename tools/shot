@@ -12,12 +12,14 @@ usage: tools/shot [options]
   -o, --out PATH      output PNG (default: shot.png in the scratch dir)
   -t, --tab N         tab index to open before grabbing (0..2)
   -s, --setup JS      QML run against `root` before grabbing
-  -k, --keys LIST     key presses to inject after setup, 70 ms apart, e.g.
+  -k, --keys LIST     key presses to inject after setup, --key-gap apart, e.g.
                       "Right Right Up E"; every sound that fires is logged.
                       Names: Left Right Up Down Return Esc I F Q E PgUp PgDown
                       Hold presses A without releasing, Wait idles one beat and
                       Release lets go (only once the menu is open, else it
                       would launch): "Hold Wait Wait Wait Wait Wait Wait Wait Release"
+  -g, --key-gap MS    time between injected presses (default 70; a recording
+                      wants a few hundred, so a viewer can follow)
   -d, --delay MS      wait before running setup (default 2500)
   -w, --settle MS     wait between setup and the grab (default 900)
       --size WxH      window size (default 1920x1080)
@@ -34,6 +36,7 @@ scratch="${TMPDIR:-/tmp}/reprise-shot.$$"
 out=""
 setup=""
 keys=""
+keygap=70
 delay=""
 settle=900
 size=""
@@ -49,6 +52,7 @@ while [[ $# -gt 0 ]]; do
         -t|--tab)    setup="${setup}root.goToTab($2);"; shift 2;;
         -s|--setup)  setup="${setup}$2"; shift 2;;
         -k|--keys)   keys="$2"; shift 2;;
+        -g|--key-gap) keygap="$2"; shift 2;;
         -d|--delay)  delay="$2"; shift 2;;
         -w|--settle) settle="$2"; shift 2;;
         --size)      size="$2"; shift 2;;
@@ -98,9 +102,9 @@ sed -e 's#^general.fullscreen:.*#general.fullscreen: false#' \
     > "$scratch/config/pegasus-frontend/settings.txt"
 echo "general.theme: themes/reprise/" >> "$scratch/config/pegasus-frontend/settings.txt"
 
-python3 - "$theme/theme.qml" "$delay" "$settle" "$out" "$setup" "${size%x*}" "${size#*x}" "$keys" "$frames" "$fps" "$warmup" <<'PY'
+python3 - "$theme/theme.qml" "$delay" "$settle" "$out" "$setup" "${size%x*}" "${size#*x}" "$keys" "$frames" "$fps" "$warmup" "$keygap" <<'PY'
 import sys
-path, delay, settle, out, setup, w, h, keys, frames, fps, warmup = sys.argv[1:12]
+path, delay, settle, out, setup, w, h, keys, frames, fps, warmup, keygap = sys.argv[1:13]
 src = open(path).read()
 # Return is only injected where a page consumes it; anywhere else it launches a game.
 if keys:
@@ -111,7 +115,7 @@ if keys:
                               Return: Qt.Key_Return, Esc: Qt.Key_Escape, I: Qt.Key_I, F: Qt.Key_F,
                               Q: Qt.Key_Q, E: Qt.Key_E, PgUp: Qt.Key_PageUp, PgDown: Qt.Key_PageDown };
             var probeQueue = "%s".split(" ").filter(function(k) { return k !== ""; });
-            var probeTimer = Qt.createQmlObject('import QtQuick 2.15; Timer { interval: 70; repeat: true }', root, 'probeTimer');
+            var probeTimer = Qt.createQmlObject('import QtQuick 2.15; Timer { interval: %s; repeat: true }', root, 'probeTimer');
             probeTimer.triggered.connect(function() {
                 if (probeQueue.length === 0) { probeTimer.stop(); probeSettle.restart(); return; }
                 var k = probeQueue.shift();
@@ -141,7 +145,7 @@ if keys:
                 console.log("key " + k);
                 probeEv.keyClick(probeKeys[k], 0, -1);
             });
-""" % keys
+""" % (keys, keygap)
 tail = ("probeRec.start(); " if frames else "") + ("probeTimer.start();" if keys else "probeSettle.restart();")
 if frames:
     setup += """
@@ -246,9 +250,10 @@ PY
             ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i "$frames/concat.txt" \
                 -vf "fps=$fps,$scale,format=yuv420p" -movflags +faststart "$gif" ;;
         *)
-            # Per-frame palette: a shared one bands the cover art.
+            # Bayer is the only dither stable enough between frames for GIF to
+            # diff them; error diffusion renoises every pixel and quadruples it.
             ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i "$frames/concat.txt" \
-                -vf "fps=$fps,$scale,split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1:dither=sierra2_4a" \
+                -vf "fps=$fps,$scale,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
                 -loop 0 "$gif" ;;
     esac
     echo "wrote $gif"
