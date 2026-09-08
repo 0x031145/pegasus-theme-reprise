@@ -6,8 +6,9 @@ by collection, and search is an on-screen keyboard over whatever you were
 looking at. Every binding is a Pegasus default, so there is nothing to
 configure.
 
-![Home](docs/screenshots/home.png)
-![Library](docs/screenshots/library.png)
+![Home, library and a game's details](docs/demo.gif)
+
+![Details](docs/screenshots/detail.png)
 
 ## Install
 
@@ -108,14 +109,25 @@ which costs nothing since the rebuilt frontend maps on top of it.
 `tools/` holds the scripts, each with a `--help`:
 
 ```sh
-tools/shot --tab 1 --out /tmp/library.png             # render offscreen to a PNG
-tools/shot --tab 1 --keys "Right Down" --gif demo.gif # record a navigation
-tools/sample run                                      # a fake game, for the launch flow
-tools/sounds final                                    # regenerate assets/sounds
+tools/shot --tab 1 --out /tmp/library.png  # render offscreen to a PNG
+tools/sample run                           # a fake game, for the launch flow
+tools/sounds final                         # regenerate assets/sounds
 ```
 
 `tools/shot` copies the tree to a scratch directory before injecting its probe,
 so a run never touches the working tree or the live `stats.db`.
+
+It also records, which is where the animation above comes from:
+
+```sh
+tools/shot --tab 0 --key-gap 1000 --fps 10 --size 640x360 --settle 2000 \
+  --warmup 15000 --gif docs/demo.gif \
+  --keys "Right Right Right E Wait Wait Wait PgDown Wait Wait Right Right Down I Wait Wait"
+```
+
+The numbers read high because offscreen has no vsync: the QML clock runs near
+three times wall time, and `--warmup` buys the artwork the wall-clock seconds it
+needs to decode before recording starts.
 
 ## Licence
 

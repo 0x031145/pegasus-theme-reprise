@@ -14,7 +14,7 @@ CC0 1.0. The marks they draw remain the trademarks of their respective owners
 and are used here only to label a collection, never to imply endorsement.
 
 To label a platform the theme does not ship a mark for, drop your own
-`<shortname>.svg` into `assets/platforms/` — the file name has to match the
+`<shortname>.svg` into `assets/platforms/`. The file name has to match the
 collection's `shortname`. A collection with no matching file shows its name as
 text instead.
 
@@ -28,4 +28,4 @@ set from the picks recorded in the script. No sampled material.
 
 Built for [Pegasus Frontend](https://pegasus-frontend.org) by Mátyás Mustoha,
 which is itself GPLv3. This theme is QML loaded by Pegasus at runtime and is
-licensed separately — see `LICENSE`.
+licensed separately, see `LICENSE`.
