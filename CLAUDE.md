@@ -10,6 +10,7 @@ never touches the working tree or the live `stats.db`.
 
     tools/shot --out /tmp/home.png
     tools/shot --tab 1 --out /tmp/library.png
+    tools/shot --setup 'root.openSearch()' --out /tmp/search.png
     tools/shot --delay 20000 --out /tmp/ambient.png
     tools/shot --setup 'console.log(api.allGames.count)' --keep
 
@@ -20,7 +21,9 @@ never touches the working tree or the live `stats.db`.
 
 `--keys "Right Right Up E"` injects presses after setup and logs every sound
 that fires as `snd <name>`, so navigation and its audio can be checked without
-a screen. Return is only injected where a page consumes it. `Hold` presses A
+a screen. Return is only injected where it is consumed: the tab bar, the game
+menu, and a page or overlay whose `ownsAccept` is set (the Library chip bar,
+the search keyboard). `Hold` presses A
 and leaves it down, `Wait` idles one beat and `Release` lets go, so
 `--keys "Hold Wait Wait Wait Wait Wait Wait Wait Wait Release"` opens the game
 menu; Return is then allowed on any menu item but the first. `Hold:<key>` and
@@ -41,7 +44,10 @@ must skip those. L2 and R2 come from an analog axis that Pegasus turns into a
 fresh press per sample, so one squeeze is a burst of presses and a single
 release: act on the release, as the Library grid does for the collection. A
 page may expose `leave()`, which the shell calls when its tab is left or a game
-launches; Favourites prunes its hollow cards there.
+launches; Favourites prunes its hollow cards there and the Library shuts its
+open chip list. The shell keeps one focus owner at a time — the page, the tab
+bar or the search overlay — in `focusOwner`, and every focus binding hangs off
+it, so two of them never race for it.
 
 ## Sample game
 

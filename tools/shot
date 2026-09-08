@@ -10,7 +10,7 @@ usage() {
 usage: tools/shot [options]
 
   -o, --out PATH      output PNG (default: shot.png in the scratch dir)
-  -t, --tab N         tab index to open before grabbing (0..4)
+  -t, --tab N         tab index to open before grabbing (0..2)
   -s, --setup JS      QML run against `root` before grabbing
   -k, --keys LIST     key presses to inject after setup, 70 ms apart, e.g.
                       "Right Right Up E"; every sound that fires is logged.
@@ -84,10 +84,10 @@ if keys:
             probeTimer.triggered.connect(function() {
                 if (probeQueue.length === 0) { probeTimer.stop(); probeSettle.restart(); return; }
                 var k = probeQueue.shift();
-                var p = root.activePage;
+                var p = root.focusTarget;
                 var safe = (root.menuOpen && contextMenu.index > 0)
-                           || (!root.detailOpen && p && (p.keyboardOpen === true
-                               || (p.hints.length > 0 && p.hints[0].label === "Change")));
+                           || root.focusOwner === "chrome"
+                           || (!root.detailOpen && p && p.ownsAccept === true);
                 if (k === "Return" && !safe) { console.log("probe: skipped Return, it would launch"); return; }
                 if (k === "Wait") return;
                 if (k.indexOf("Hold:") === 0 || k.indexOf("Release:") === 0) {

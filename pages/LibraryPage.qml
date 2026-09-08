@@ -9,6 +9,8 @@ FocusScope {
 
     focus: true
 
+    signal chromeRequested()
+
     readonly property var currentGame: grid.currentIndex >= 0 && sorted.count > 0
                                        ? sorted.get(grid.currentIndex).modelData : null
     readonly property bool ownsBackdrop: false
@@ -19,8 +21,12 @@ FocusScope {
     readonly property real scrimBottom: 0.95
     readonly property Item focusedArtItem: grid.focusedArtItem
     readonly property Item menuAnchor: chipBar.activeFocus ? null : grid.focusedArtItem
+    // Read by tools/shot: up here A opens a list instead of launching a game.
+    readonly property bool ownsAccept: chipBar.activeFocus
 
-    readonly property var hints: chipBar.activeFocus
+    readonly property var hints: picker.open
+        ? picker.hints
+        : chipBar.activeFocus
         ? [ { glyph: "A", label: "Change" },
             { glyph: "B", label: "Back to grid" },
             { glyph: "dpad", label: "Navigate" },
@@ -40,6 +46,24 @@ FocusScope {
     function cycleSort(step) {
         sortMode = (sortMode + step + sortNames.length) % sortNames.length;
         Sound.sort();
+    }
+
+    function collectionOptions() {
+        var out = [ { label: "All collections", trailing: api.allGames.count.toString() } ];
+        for (var i = 0; i < api.collections.count; i++) {
+            var c = api.collections.get(i);
+            out.push({ label: c.name, trailing: c.games.count.toString() });
+        }
+        return out;
+    }
+
+    function sortOptions() {
+        return sortNames.map(function(name) { return { label: name }; });
+    }
+
+    // Called by the shell when the tab is left or a game launches.
+    function leave() {
+        picker.hide();
     }
 
     readonly property var sortNames: ["Last played", "Title", "Playtime", "Released"]
@@ -101,6 +125,9 @@ FocusScope {
     Item {
         id: header
 
+        // The dropdown hangs over the grid, which is painted after this.
+        z: 2
+
         anchors.top: parent.top
         anchors.topMargin: Theme.dp(34)
         anchors.left: parent.left
@@ -150,26 +177,56 @@ FocusScope {
                 Sound.tick();
             }
 
+            function openPicker() {
+                Sound.panel();
+                if (index === 0)
+                    picker.show(collectionChip, page.collectionOptions(), page.collectionIndex);
+                else
+                    picker.show(sortChip, page.sortOptions(), page.sortMode);
+            }
+
             Row {
                 id: chips
                 spacing: Theme.dp(14)
 
                 Chip {
+                    id: collectionChip
                     label: page.collectionLabel
                     trailing: sorted.count.toString()
                     focused: chipBar.activeFocus && chipBar.index === 0
                 }
 
                 Chip {
+                    id: sortChip
                     label: page.sortNames[page.sortMode]
                     showSortIcon: true
                     focused: chipBar.activeFocus && chipBar.index === 1
                 }
             }
 
+            ChipPicker {
+                id: picker
+
+                onChosen: {
+                    picker.hide();
+                    chipBar.forceActiveFocus();
+                    if (chipBar.index === 0) {
+                        page.collectionIndex = index;
+                        Sound.collection();
+                    } else {
+                        page.sortMode = index;
+                        Sound.sort();
+                    }
+                }
+                onDismissed: {
+                    picker.hide();
+                    chipBar.forceActiveFocus();
+                }
+            }
+
             Keys.onLeftPressed: chipBar.step(-1)
             Keys.onRightPressed: chipBar.step(1)
-            Keys.onUpPressed: Sound.edge()
+            Keys.onUpPressed: page.chromeRequested()
             Keys.onDownPressed: {
                 Sound.panel();
                 grid.forceActiveFocus();
@@ -180,10 +237,7 @@ FocusScope {
                     return;
                 if (api.keys.isAccept(event)) {
                     event.accepted = true;
-                    if (chipBar.index === 0)
-                        page.cycleCollection(1);
-                    else
-                        page.cycleSort(1);
+                    chipBar.openPicker();
                     return;
                 }
                 if (api.keys.isCancel(event)) {

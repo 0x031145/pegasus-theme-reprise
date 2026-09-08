@@ -10,6 +10,8 @@ FocusScope {
 
     focus: true
 
+    signal chromeRequested()
+
     readonly property var currentGame: row.currentIndex >= 0 && favourites.count > 0
                                        ? favourites.get(row.currentIndex).modelData : null
     readonly property bool ownsBackdrop: false
@@ -32,24 +34,9 @@ FocusScope {
     readonly property real cellHeight: Theme.dp(504)
     readonly property real idleScale: 304 / 336
 
-    property int totalSeconds: 0
-    property int totalCount: 0
     // Source rows of games removed here: they stay in the row, hollow, until the
     // page is left, so a slip of Y can be undone in place.
     property var pinned: []
-
-    function refreshTotal() {
-        var seconds = 0, n = 0;
-        for (var i = 0; i < favourites.count; i++) {
-            var g = favourites.get(i);
-            if (!g.favorite)
-                continue;
-            seconds += g.playTime;
-            n++;
-        }
-        totalSeconds = seconds;
-        totalCount = n;
-    }
 
     function toggleFavourite() {
         var g = currentGame;
@@ -59,7 +46,6 @@ FocusScope {
             pinned = pinned.concat([favourites.mapToSource(row.currentIndex)]);
         g.favorite = !g.favorite;
         Sound.favourite(g.favorite);
-        refreshTotal();
     }
 
     // Called by the shell when the tab is left or a game is launched.
@@ -73,10 +59,7 @@ FocusScope {
         sourceModel: api.allGames
         filters: ExpressionFilter { expression: model.favorite || page.pinned.indexOf(index) !== -1 }
         sorters: RoleSorter { roleName: "playTime"; sortOrder: Qt.DescendingOrder }
-        onCountChanged: page.refreshTotal()
     }
-
-    Component.onCompleted: refreshTotal()
 
     Item {
         id: header
@@ -99,22 +82,6 @@ FocusScope {
             font.pixelSize: Theme.dp(46)
         }
 
-        Text {
-            anchors.left: headTitle.right
-            anchors.leftMargin: Theme.dp(20)
-            anchors.baseline: headTitle.baseline
-            text: page.totalCount + (page.totalCount === 1 ? " game · " : " games · ")
-                  + Format.totalPlayTime(page.totalSeconds)
-            color: Theme.textMuted
-            font.family: Theme.sans
-            font.pixelSize: Theme.dp(24)
-        }
-
-        CapsLabel {
-            anchors.right: parent.right
-            anchors.baseline: headTitle.baseline
-            text: "TOGGLED WITH Y HERE OR ON THE DETAIL PAGE"
-        }
     }
 
     Text {
@@ -269,7 +236,7 @@ FocusScope {
             event.accepted = false;
             row.currentIndex < row.count - 1 ? Sound.tick() : Sound.edge();
         }
-        Keys.onUpPressed: Sound.edge()
+        Keys.onUpPressed: page.chromeRequested()
         Keys.onDownPressed: Sound.edge()
 
         Keys.onPressed: {

@@ -10,13 +10,18 @@ FocusScope {
 
     Component.onCompleted: Sound.preload()
 
-    readonly property var tabNames: ["Home", "Library", "Collections", "Favourites", "Search"]
+    readonly property var tabNames: ["Home", "Library", "Favourites"]
     property int tabIndex: 0
     property bool detailOpen: false
     property var detailGame: null
+    property bool searchOpen: false
+    // "page" | "chrome" | "search": one owner, so no two focus bindings race.
+    property string focusOwner: "page"
 
     // Repeater.itemAt() is not a binding source; the active loader publishes itself.
     property var activePage: null
+    // What A, X and a held A act on: the search overlay while it is up.
+    readonly property var focusTarget: searchOpen && searchLoader.item ? searchLoader.item : activePage
     readonly property var focusedGame: detailOpen ? detailGame
                                                   : (activePage ? activePage.currentGame : null)
     readonly property bool menuOpen: contextMenu.open
@@ -29,6 +34,42 @@ FocusScope {
 
     function goToTab(index) {
         tabIndex = (index + tabNames.length) % tabNames.length;
+    }
+
+    function restoreFocus() {
+        if (focusOwner === "search" && searchLoader.item)
+            searchLoader.item.forceActiveFocus();
+        else if (focusOwner === "chrome")
+            tabBar.forceActiveFocus();
+        else if (activePage)
+            activePage.forceActiveFocus();
+    }
+
+    function focusChrome() {
+        Sound.panel();
+        focusOwner = "chrome";
+        tabBar.enter();
+    }
+
+    function focusPage() {
+        focusOwner = "page";
+        if (activePage)
+            activePage.forceActiveFocus();
+    }
+
+    function openSearch() {
+        Sound.enter();
+        tabBar.index = tabBar.searchIndex;
+        searchOpen = true;
+        focusOwner = "search";
+        if (searchLoader.item)
+            searchLoader.item.forceActiveFocus();
+    }
+
+    function closeSearch() {
+        searchOpen = false;
+        focusOwner = "chrome";
+        tabBar.forceActiveFocus();
     }
 
     function openDetail(game) {
@@ -46,8 +87,7 @@ FocusScope {
             detailLoader.item.reset();
         detailOpen = false;
         // Qt clears the loader's focus from C++ without re-evaluating the binding.
-        if (activePage)
-            activePage.forceActiveFocus();
+        restoreFocus();
     }
 
     function launchGame(game) {
@@ -66,9 +106,10 @@ FocusScope {
         contextMenu.show(game, anchor);
     }
 
-    // A page that keeps a removed favourite in place does the flip itself.
+    // A page that keeps a removed favourite in place does the flip itself, but
+    // only while it owns the focus: over search the game is not the page's.
     function toggleFavourite(game) {
-        if (activePage && activePage.toggleFavourite) {
+        if (!searchOpen && activePage && activePage.toggleFavourite) {
             activePage.toggleFavourite();
             return;
         }
@@ -81,7 +122,7 @@ FocusScope {
     readonly property Timer holdTimer: Timer {
         interval: 450
         onTriggered: {
-            var p = root.activePage;
+            var p = root.focusTarget;
             if (!p || !p.menuAnchor)
                 return;
             root.acceptHeld = false;
@@ -255,6 +296,12 @@ FocusScope {
             anchors.right: parent.right
             tabs: root.tabNames
             currentIndex: root.tabIndex
+            focus: root.focusOwner === "chrome"
+
+            onTabRequested: root.goToTab(index)
+            onSearchRequested: root.openSearch()
+            onEntered: root.focusPage()
+            onDismissed: root.focusPage()
         }
 
         Item {
@@ -266,8 +313,7 @@ FocusScope {
             anchors.right: parent.right
 
             Repeater {
-                model: [ "pages/HomePage.qml", "pages/LibraryPage.qml", "pages/CollectionsPage.qml",
-                         "pages/FavouritesPage.qml", "pages/SearchPage.qml" ]
+                model: [ "pages/HomePage.qml", "pages/LibraryPage.qml", "pages/FavouritesPage.qml" ]
 
                 Loader {
                     id: pageLoader
@@ -279,7 +325,7 @@ FocusScope {
                     height: pageArea.height
                     source: modelData
                     active: isActive || activated
-                    focus: isActive
+                    focus: isActive && root.focusOwner === "page"
                     opacity: isActive ? 1.0 : 0.0
                     visible: opacity > 0.01
                     x: isActive ? 0 : (index > root.tabIndex ? 1 : -1) * Theme.dp(40)
@@ -315,6 +361,7 @@ FocusScope {
                             Sound.enter();
                             root.goToTab(index);
                         }
+                        function onChromeRequested() { root.focusChrome(); }
                     }
                 }
             }
@@ -325,7 +372,44 @@ FocusScope {
             anchors.bottom: parent.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            hints: root.menuOpen ? contextMenu.hints : (root.activePage ? root.activePage.hints : [])
+            hints: root.menuOpen ? contextMenu.hints
+                 : root.focusOwner === "chrome" ? tabBar.hints
+                 : (root.focusTarget ? root.focusTarget.hints : [])
+        }
+    }
+
+    Loader {
+        id: searchLoader
+
+        property bool activated: false
+
+        anchors.fill: parent
+        // The sheet rises to the hint bar's top edge, which is not a sibling.
+        anchors.bottomMargin: Theme.dp(Theme.hintBarHeight)
+        active: root.searchOpen || activated
+        focus: root.focusOwner === "search"
+        source: "ui/SearchOverlay.qml"
+        opacity: (root.detailOpen || root.launching) ? 0.0 : 1.0
+        visible: opacity > 0.01
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: root.launching ? Theme.durLaunch : Theme.durScene
+                easing.type: root.launching ? Easing.InOutQuad : Easing.OutCubic
+            }
+        }
+
+        onLoaded: {
+            activated = true;
+            item.open = Qt.binding(function() { return root.searchOpen; });
+            if (root.focusOwner === "search")
+                item.forceActiveFocus();
+        }
+
+        Connections {
+            target: searchLoader.item
+            ignoreUnknownSignals: true
+            function onCloseRequested() { root.closeSearch(); }
         }
     }
 
@@ -335,10 +419,7 @@ FocusScope {
         onPlayRequested: root.launchGame(game)
         onDetailRequested: root.openDetail(game)
         onFavouriteRequested: root.toggleFavourite(game)
-        onClosed: {
-            if (root.activePage)
-                root.activePage.forceActiveFocus();
-        }
+        onClosed: root.restoreFocus()
     }
 
     Loader {
@@ -411,8 +492,8 @@ FocusScope {
         }
         if (api.keys.isDetails(event)) {
             event.accepted = true;
-            if (root.activePage)
-                openDetail(root.activePage.currentGame);
+            if (root.focusTarget)
+                openDetail(root.focusTarget.currentGame);
             return;
         }
         if (api.keys.isCancel(event) && root.tabIndex !== 0) {
@@ -430,8 +511,8 @@ FocusScope {
         event.accepted = true;
         root.acceptHeld = false;
         holdTimer.stop();
-        if (root.launching || root.detailOpen || root.menuOpen || !root.activePage)
+        if (root.launching || root.detailOpen || root.menuOpen || !root.focusTarget)
             return;
-        launchGame(root.activePage.currentGame);
+        launchGame(root.focusTarget.currentGame);
     }
 }

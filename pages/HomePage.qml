@@ -12,6 +12,7 @@ FocusScope {
 
     signal detailRequested(var game)
     signal tabRequested(int index)
+    signal chromeRequested()
 
     readonly property var currentGame: recent.count > 0 && rail.currentIndex >= 0
                                        ? recent.get(rail.currentIndex).modelData : null
@@ -24,6 +25,8 @@ FocusScope {
     readonly property real scrimBottom: 0
     readonly property Item focusedArtItem: rail.currentItem ? rail.currentItem.artItem : null
     readonly property Item menuAnchor: rail.activeFocus && !tileSelected ? focusedArtItem : null
+    // Read by tools/shot: the tile and the Details button consume A themselves.
+    readonly property bool ownsAccept: tileSelected || (heroActions.activeFocus && heroActions.index === 1)
     // Set by the shell; the rail keeps its ring lit while the menu holds focus.
     property bool menuOpen: false
 
@@ -262,7 +265,7 @@ FocusScope {
 
                 Keys.onLeftPressed: heroActions.step(-1)
                 Keys.onRightPressed: heroActions.step(1)
-                Keys.onUpPressed: Sound.edge()
+                Keys.onUpPressed: page.chromeRequested()
                 Keys.onDownPressed: {
                     Sound.panel();
                     rail.forceActiveFocus();
@@ -361,7 +364,9 @@ FocusScope {
             function slideToCurrent() {
                 if (width <= 0)
                     return;
-                var target = page.focusIndex * pitch - page.spread - width * 0.25;
+                // page.focusIndex still holds the old index inside onCurrentIndexChanged.
+                var index = page.tileSelected ? count : currentIndex;
+                var target = index * pitch - page.spread - width * 0.25;
                 var maxX = Math.max(0, contentWidth - width);
                 contentX = Math.max(0, Math.min(target, maxX));
             }

@@ -1,6 +1,7 @@
 import QtQuick 2.15
 import "../core"
 
+// Keys only: the sheet around it owns the panel, the field and the padding.
 Item {
     id: keyboard
 
@@ -8,18 +9,16 @@ Item {
     signal backspaced()
     signal cleared()
 
-    readonly property real keyUnit: Theme.dp(64)
-    readonly property real keyHeight: Theme.dp(60)
-    readonly property real keyGap: Theme.dp(9)
-    readonly property real pad: Theme.dp(24)
-    readonly property real indent: Theme.dp(36)
-    readonly property real innerWidth: keyUnit * 10 + keyGap * 9
+    property real keyHeight: Theme.dp(58)
+    property real keyGap: Theme.dp(10)
+
+    readonly property real keyUnit: (width - keyGap * 9) / 10
+    readonly property real indent: (keyUnit + keyGap) / 2
 
     property int rowIndex: 1
     property int colIndex: 0
 
-    implicitWidth: innerWidth + pad * 2
-    implicitHeight: pad * 2 + keyHeight * 5 + keyGap * 4
+    implicitHeight: keyHeight * 5 + keyGap * 4
 
     function chars(s) {
         return s.split("").map(function(c) { return { label: c, value: c }; });
@@ -35,13 +34,15 @@ Item {
             { label: "clear", value: "", action: "clear" } ] }
     ]
 
+    readonly property real clearWidth: keyUnit * 2 + keyGap
+
     function keyWidth(key) {
         if (key.action === "backspace")
-            return innerWidth - indent - keyUnit * 7 - keyGap * 7;
+            return width - indent - keyUnit * 7 - keyGap * 7;
         if (key.action === "clear")
-            return Theme.dp(148);
+            return clearWidth;
         if (key.action === "space")
-            return innerWidth - Theme.dp(148) - keyGap;
+            return width - clearWidth - keyGap;
         return keyUnit;
     }
 
@@ -74,19 +75,8 @@ Item {
         return true;
     }
 
-    Rectangle {
-        anchors.fill: parent
-        radius: Theme.dp(20)
-        color: Qt.rgba(0.071, 0.075, 0.094, 0.94)
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.10)
-    }
-
     Column {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.leftMargin: keyboard.pad
-        anchors.topMargin: keyboard.pad
+        anchors.fill: parent
         spacing: keyboard.keyGap
 
         Repeater {
