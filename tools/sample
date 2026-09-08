@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installs a stand-in game into Pegasus, so the launch flow can be driven end
-# to end without Lutris, recording or a real game behind it: it waits like a
-# game loading, holds a fullscreen window for a while, and exits.
+# Builds a stand-in game, so the launch flow can be driven end to end without
+# Lutris, recording or a real game behind it: it waits like a game loading,
+# holds a fullscreen window for a while, and exits. `run` is what shows it to
+# Pegasus, and only for that run.
 
 usage() {
     cat <<'USAGE'
-usage: tools/sample [install|remove]
+usage: tools/sample [install|run|remove] [pegasus-fe args...]
 
-  install   (default) write the game and its art next to the library and
-            register it as a metafile in Pegasus's config; safe to rerun
-  remove    trash both again
+  install   (default) write the game, its art and its metafile into their own
+            tree, outside Pegasus's config; safe to rerun
+  run       install if needed, then start Pegasus with the game registered for
+            that run only, so ordinary launches never show it
+  remove    trash the tree again
 
 The installed game takes `--delay S` and `--length S`; tune them on the
 launch line of the metafile.
@@ -23,13 +26,14 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # line: pegasus-sync prunes every directory it does not own from the library
 # and rewrites game_dirs.txt from scratch on each run.
 lib="${XDG_DATA_HOME:-$HOME/.local/share}/pegasus-sample"
-metafile="${XDG_CONFIG_HOME:-$HOME/.config}/pegasus-frontend/metafiles/sample.metadata.pegasus.txt"
+metafile="$lib/sample.metadata.pegasus.txt"
+installed="${XDG_CONFIG_HOME:-$HOME/.config}/pegasus-frontend/metafiles/sample.metadata.pegasus.txt"
 media="$lib/media/sample-game"
 bold="$lib/Archivo-Bold.ttf"
 medium="$lib/Archivo-Medium.ttf"
 
 install() {
-    mkdir -p "$media" "$(dirname "$metafile")"
+    mkdir -p "$media"
     cp "$repo/assets/fonts/Archivo-Bold.ttf" "$bold"
     cp "$repo/assets/fonts/Archivo-Medium.ttf" "$medium"
 
@@ -131,14 +135,25 @@ GAME
     echo "installed $lib"
 }
 
+run() {
+    [[ -e "$metafile" && -x "$lib/sample-game" ]] || install
+    # Pegasus scans metafiles at startup only.
+    mkdir -p "$(dirname "$installed")"
+    trap 'rm -f "$installed"' EXIT
+    cp "$metafile" "$installed"
+    # Pegasus segfaults in teardown; cleanup must still run.
+    pegasus-fe "$@" || true
+}
+
 remove() {
     [[ -e "$lib" ]] && trash "$lib"
-    [[ -e "$metafile" ]] && trash "$metafile"
+    [[ -e "$installed" ]] && trash "$installed"
     echo "removed $lib"
 }
 
 case "${1:-install}" in
     install) install ;;
+    run) shift; run "$@" ;;
     remove) remove ;;
     -h|--help) usage ;;
     *) echo "unknown command: $1" >&2; usage >&2; exit 2 ;;
