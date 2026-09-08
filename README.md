@@ -6,9 +6,9 @@ by collection, and search is an on-screen keyboard over whatever you were
 looking at. Every binding is a Pegasus default, so there is nothing to
 configure.
 
-![Home, library and a game's details](docs/demo.gif)
+![The home screen: a hero for the last game played, and a rail of the rest](docs/screenshots/home.png)
 
-![Details](docs/screenshots/detail.png)
+![Home, library and a game's details, in motion](docs/demo.gif)
 
 ## Install
 
@@ -40,9 +40,13 @@ SortFilterProxyModel.
 | LB / RB | Move between tabs |
 | LT / RT | Cycle collection on the Library tab |
 
+![The library: eight columns of covers, with the collection and sort in the header](docs/screenshots/library.png)
+
 Search sits at the right end of the tab bar. The Library sorts by last played,
 title, playtime or release date, and remembers both the sort and the collection
 between runs.
+
+![Search: an on-screen keyboard over the results, filtering as you type](docs/screenshots/search.png)
 
 A launches on release, so holding it opens the game menu instead: nothing
 starts until you let go.
@@ -60,6 +64,8 @@ missing, so a thinly scraped library still works:
 - The hero shows `assets.logo`, or the game's title when there is none.
 
 It looks best with the full set, which is what SteamGridDB scrapers produce.
+
+![A game's details: its logo over its own artwork, then playtime, description and credits](docs/screenshots/detail.png)
 
 Collections are labelled by a mark matching their `shortname`, and fall back to
 the collection's name as text. Reprise ships seventeen, covering Windows, macOS,
@@ -117,7 +123,7 @@ tools/sounds final                         # regenerate assets/sounds
 `tools/shot` copies the tree to a scratch directory before injecting its probe,
 so a run never touches the working tree or the live `stats.db`.
 
-It also records, which is where the animation above comes from:
+It also records, which is where `docs/demo.gif` comes from:
 
 ```sh
 tools/shot --tab 0 --key-gap 1000 --fps 10 --size 640x360 --settle 2000 \
