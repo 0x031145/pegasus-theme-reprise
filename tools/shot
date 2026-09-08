@@ -21,18 +21,27 @@ usage: tools/shot [options]
   -d, --delay MS      wait before running setup (default 2500)
   -w, --settle MS     wait between setup and the grab (default 900)
       --size WxH      window size (default 1920x1080)
+      --gif PATH      record the run instead of grabbing a frame; needs ffmpeg.
+                      A .mp4 or .webm name encodes video instead of a GIF.
+                      Recording defaults --size to 960x540 and --delay to 30000.
+      --fps N         frames to aim for per second while recording (default 20)
+      --warmup MS     wait between setup and the first recorded frame (default 12000)
       --keep          keep the scratch tree and print its path
 USAGE
 }
 
-scratch="${TMPDIR:-/tmp}/focus-shot.$$"
+scratch="${TMPDIR:-/tmp}/reprise-shot.$$"
 out=""
 setup=""
 keys=""
-delay=2500
+delay=""
 settle=900
-size=1920x1080
+size=""
 keep=0
+gif=""
+frames=""
+fps=20
+warmup=12000
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -43,33 +52,55 @@ while [[ $# -gt 0 ]]; do
         -d|--delay)  delay="$2"; shift 2;;
         -w|--settle) settle="$2"; shift 2;;
         --size)      size="$2"; shift 2;;
+        --gif)       gif="$2"; shift 2;;
+        --fps)       fps="$2"; shift 2;;
+        --warmup)    warmup="$2"; shift 2;;
         --keep)      keep=1; shift;;
         -h|--help)   usage; exit 0;;
         *) echo "unknown option: $1" >&2; usage >&2; exit 2;;
     esac
 done
 
+if [[ -n "$gif" ]]; then
+    # A 1080p grabToImage costs ~0.5s, capping capture near 2 fps.
+    [[ -n "$size" ]] || size=960x540
+    # Art decodes on wall time while the offscreen QML clock runs ~3x faster.
+    [[ -n "$delay" ]] || delay=30000
+    command -v ffmpeg >/dev/null || { echo "--gif needs ffmpeg on PATH" >&2; exit 1; }
+    mkdir -p "$(dirname "$gif")"
+    frames="$scratch/frames"
+    mkdir -p "$frames"
+fi
+size="${size:-1920x1080}"
+delay="${delay:-2500}"
+
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ -n "$out" ]] || out="$scratch/shot.png"
 mkdir -p "$(dirname "$out")"
 out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
 
-theme="$scratch/config/pegasus-frontend/themes/focus"
+theme="$scratch/config/pegasus-frontend/themes/reprise"
 mkdir -p "$theme" "$scratch/config/pegasus-frontend"
-tar -C "$repo" --exclude=.git --exclude=tools -cf - . | tar -C "$theme" -xf -
+tar -C "$repo" --exclude=.git --exclude=tools --exclude=docs -cf - . | tar -C "$theme" -xf -
+
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/pegasus-frontend"
+[[ -d "$cfg" ]] || { echo "no Pegasus config at $cfg" >&2; exit 1; }
 
 # Copies, never links: Pegasus must not write to the real stats database.
-cp /home/yasso/.config/pegasus-frontend/game_dirs.txt "$scratch/config/pegasus-frontend/"
-cp /home/yasso/.config/pegasus-frontend/favorites.txt "$scratch/config/pegasus-frontend/"
-cp /home/yasso/.config/pegasus-frontend/stats.db* "$scratch/config/pegasus-frontend/" 2>/dev/null || true
-cp -r /home/yasso/.config/pegasus-frontend/metafiles "$scratch/config/pegasus-frontend/" 2>/dev/null || true
-sed -e 's#^general.fullscreen:.*#general.fullscreen: false#' \
-    /home/yasso/.config/pegasus-frontend/settings.txt \
-    > "$scratch/config/pegasus-frontend/settings.txt"
+for f in game_dirs.txt favorites.txt stats.db stats.db-shm stats.db-wal metafiles; do
+    [[ -e "$cfg/$f" ]] || continue
+    cp -r "$cfg/$f" "$scratch/config/pegasus-frontend/"
+done
 
-python3 - "$theme/theme.qml" "$delay" "$settle" "$out" "$setup" "${size%x*}" "${size#*x}" "$keys" <<'PY'
+sed -e 's#^general.fullscreen:.*#general.fullscreen: false#' \
+    -e '/^general.theme:/d' \
+    "$cfg/settings.txt" 2>/dev/null \
+    > "$scratch/config/pegasus-frontend/settings.txt"
+echo "general.theme: themes/reprise/" >> "$scratch/config/pegasus-frontend/settings.txt"
+
+python3 - "$theme/theme.qml" "$delay" "$settle" "$out" "$setup" "${size%x*}" "${size#*x}" "$keys" "$frames" "$fps" "$warmup" <<'PY'
 import sys
-path, delay, settle, out, setup, w, h, keys = sys.argv[1:9]
+path, delay, settle, out, setup, w, h, keys, frames, fps, warmup = sys.argv[1:12]
 src = open(path).read()
 # Return is only injected where a page consumes it; anywhere else it launches a game.
 if keys:
@@ -110,8 +141,16 @@ if keys:
                 console.log("key " + k);
                 probeEv.keyClick(probeKeys[k], 0, -1);
             });
-            probeTimer.start();
 """ % keys
+tail = ("probeRec.start(); " if frames else "") + ("probeTimer.start();" if keys else "probeSettle.restart();")
+if frames:
+    setup += """
+            var probeWarm = Qt.createQmlObject('import QtQuick 2.15; Timer { interval: %s }', root, 'probeWarm');
+            probeWarm.triggered.connect(function() { %s });
+            probeWarm.start();
+""" % (warmup, tail)
+else:
+    setup += "\n            " + tail
 probe = """
     Timer {
         running: true
@@ -130,18 +169,41 @@ probe = """
         interval: %s
         onTriggered: {
             %s
-            %s
         }
     }
     Timer {
         id: probeSettle
         interval: %s
-        onTriggered: root.grabToImage(function(res) {
-            console.log("probe: " + (res.saveToFile("%s") ? "saved" : "FAILED") + " " + root.width + "x" + root.height);
-            Qt.quit();
-        })
+        onTriggered: {
+            probeRec.stop();
+            root.grabToImage(function(res) {
+                console.log("probe: " + (res.saveToFile("%s") ? "saved" : "FAILED") + " " + root.width + "x" + root.height);
+                Qt.quit();
+            });
+        }
     }
-""" % (w, h, delay, setup, "" if keys else "probeSettle.restart();", settle, out)
+    Timer {
+        id: probeRec
+        interval: %s
+        repeat: true
+        property int n: 0
+        property int clock: 0
+        property bool busy: false
+        onTriggered: {
+            clock += interval;
+            if (busy) return;
+            busy = true;
+            var i = n++;
+            var ts = clock;
+            root.grabToImage(function(res) {
+                res.saveToFile("%s/f" + ("0000" + i).slice(-5) + ".bmp");
+                console.log("frame " + i + " " + ts);
+                probeRec.busy = false;
+            });
+        }
+    }
+""" % (w, h, delay, setup, settle, out,
+       max(1, round(1000.0 / float(fps))), frames)
 src = src.replace('import QtQuick 2.15', 'import QtQuick 2.15\nimport QtQuick.Window 2.15', 1)
 cut = src.rstrip().rfind('}')
 open(path, 'w').write(src[:cut] + probe + src[cut:])
@@ -156,6 +218,41 @@ QT_QPA_PLATFORM="offscreen" \
 ) 2>/dev/null
 
 grep -E '^(probe:|\[e\]|.*\.qml:[0-9]+)' "$log" || true
+
+if [[ -n "$gif" ]]; then
+    python3 - "$log" "$frames" "$frames/concat.txt" "$fps" <<'PY'
+import re, sys, os
+log, frames, out, fps = sys.argv[1:5]
+stamps = {}
+for line in open(log, errors="replace"):
+    m = re.search(r"\bframe (\d+) (\d+)\b", line)
+    if m:
+        stamps[int(m.group(1))] = int(m.group(2))
+keys = sorted(k for k in stamps if os.path.exists(f"{frames}/f{k:05d}.bmp"))
+if not keys:
+    sys.exit("no frames were captured")
+lines = []
+for i, k in enumerate(keys):
+    d = (stamps[keys[i + 1]] - stamps[k]) / 1000.0 if i + 1 < len(keys) else 1.0 / float(fps)
+    lines.append(f"file 'f{k:05d}.bmp'\nduration {max(d, 0.001):.3f}")
+# ffmpeg's concat demuxer drops the last entry's duration unless it is repeated.
+lines.append(f"file 'f{keys[-1]:05d}.bmp'")
+open(out, "w").write("\n".join(lines) + "\n")
+print(f"{len(keys)} frames over {(stamps[keys[-1]] - stamps[keys[0]]) / 1000.0:.1f}s")
+PY
+    scale="scale=${size%x*}:-2:flags=lanczos"
+    case "$gif" in
+        *.mp4|*.webm)
+            ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i "$frames/concat.txt" \
+                -vf "fps=$fps,$scale,format=yuv420p" -movflags +faststart "$gif" ;;
+        *)
+            # Per-frame palette: a shared one bands the cover art.
+            ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i "$frames/concat.txt" \
+                -vf "fps=$fps,$scale,split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1:dither=sierra2_4a" \
+                -loop 0 "$gif" ;;
+    esac
+    echo "wrote $gif"
+fi
 
 if [[ -f "$out" ]]; then
     echo "wrote $out"
