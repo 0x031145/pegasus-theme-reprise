@@ -14,8 +14,12 @@ FocusScope {
     signal tabRequested(int index)
     signal chromeRequested()
 
-    readonly property var currentGame: recent.count > 0 && rail.currentIndex >= 0
-                                       ? recent.get(rail.currentIndex).modelData : null
+    readonly property int railFloor: 5
+    readonly property bool standingIn: recent.count < railFloor
+    readonly property var railModel: standingIn ? newest : recent
+
+    readonly property var currentGame: railModel.count > 0 && rail.currentIndex >= 0
+                                       ? railModel.get(rail.currentIndex).modelData : null
     // The shell paints the hero art behind this band, and stands its blurred stage down.
     readonly property bool ownsBackdrop: true
     readonly property real backdropBlur: 0
@@ -33,7 +37,7 @@ FocusScope {
     // The Library tile sits past the last card. The rail's index stays where it
     // was, so the hero art behind the Library hero is the last game's.
     property bool tileSelected: false
-    readonly property int focusIndex: tileSelected ? recent.count : rail.currentIndex
+    readonly property int focusIndex: tileSelected ? railModel.count : rail.currentIndex
 
     readonly property var hints: {
         var out = [];
@@ -112,6 +116,20 @@ FocusScope {
         sorters: RoleSorter { roleName: "lastPlayed"; sortOrder: Qt.DescendingOrder }
     }
 
+    // Pegasus exposes no date added; releaseYear is the closest "what is new".
+    SortFilterProxyModel {
+        id: byRelease
+        sourceModel: page.standingIn ? api.allGames : null
+        sorters: RoleSorter { roleName: "releaseYear"; sortOrder: Qt.DescendingOrder }
+    }
+
+    // IndexFilter reads the source row, so the sort has to be its own proxy.
+    SortFilterProxyModel {
+        id: newest
+        sourceModel: byRelease
+        filters: IndexFilter { maximumIndex: 11 }
+    }
+
     Repeater {
         id: logoPrefetch
         model: 5
@@ -121,7 +139,7 @@ FocusScope {
             // decode in flight handed to another slot.
             readonly property int base: rail.currentIndex - 2
             readonly property int at: base + (((index - base) % 5) + 5) % 5
-            source: at >= 0 && at < recent.count ? recent.get(at).modelData.assets.logo : ""
+            source: at >= 0 && at < page.railModel.count ? page.railModel.get(at).modelData.assets.logo : ""
             asynchronous: true
             visible: false
             // Must match HeroLogo's: sourceSize is part of the cache key.
@@ -309,11 +327,22 @@ FocusScope {
         anchors.right: parent.right
         color: Theme.ground
 
+        CapsLabel {
+            id: standInNote
+
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.dp(90)
+            size: Theme.dp(15)
+            visible: page.standingIn
+            text: "FROM YOUR LIBRARY · RECENTLY PLAYED GOES HERE"
+        }
+
         ListView {
             id: rail
 
             anchors.top: parent.top
-            anchors.topMargin: page.railGapTop
+            anchors.topMargin: page.railGapTop + (page.standingIn ? standInNote.height + Theme.dp(14) : 0)
             anchors.left: parent.left
             anchors.right: parent.right
             // The focused card overhangs its slot by `spread` at both ends. Absorbing
@@ -326,7 +355,7 @@ FocusScope {
 
             focus: true
             orientation: ListView.Horizontal
-            model: recent
+            model: page.railModel
             spacing: page.railGap
             interactive: false
             // interactive:false would otherwise take arrow-key navigation with it.
@@ -446,7 +475,7 @@ FocusScope {
                        + (tile.delta === 0 ? 0 : (tile.delta < 0 ? -page.spread : page.spread))
 
                     game: model
-                    artSource: model.assets.tile
+                    artSource: String(model.assets.tile) !== "" ? model.assets.tile : model.assets.boxFront
                     selected: tile.selected
                     selectedScale: 1.0
                     idleScale: page.idleScale
