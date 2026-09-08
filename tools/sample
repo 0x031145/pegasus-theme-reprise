@@ -49,7 +49,7 @@ launch: {file.path} --delay 2 --length 10
 
 game: Sample Game
 file: $lib/sample-game
-developer: Focus
+developer: Reprise
 genre: Test
 release: 2026-09-06
 assets.boxFront: $media/boxFront.png
