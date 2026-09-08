@@ -5,10 +5,23 @@ import "../core"
 Item {
     id: root
 
-    property url source
+    property var game: null
+    readonly property var art: {
+        if (!game)
+            return { source: "", cropped: false };
+        if (String(game.assets.background) !== "")
+            return { source: game.assets.background, cropped: false };
+        var shots = game.assets.screenshotList;
+        if (shots && shots.length > 0)
+            return { source: shots[0], cropped: false };
+        return { source: game.assets.boxFront, cropped: true };
+    }
+
+    property url source: art.source
     // 0 paints the art directly; anything above routes it through one blur pass.
     property real blurRadius: 18
-    property real darkAmount: 0.0
+    // FastBlur caps near 64, short of hiding a cover's lettering; dark finishes it.
+    property real darkAmount: art.cropped ? 0.45 : 0.0
     property bool ambientEnabled: true
     property bool zoomEnabled: true
     // How far the art is oversized past the frame, giving the drift room to run.

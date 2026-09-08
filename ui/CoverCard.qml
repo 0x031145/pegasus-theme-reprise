@@ -16,6 +16,8 @@ Item {
     property int focusDuration: Theme.durBase
     property real ringOpacity: 1.0
 
+    readonly property bool artMissing: String(artSource) === "" || cover.status === Image.Error
+
     // Only the selected card paints a ring, so only it needs to animate.
     Behavior on ringOpacity {
         enabled: root.selected
@@ -65,11 +67,39 @@ Item {
             }
 
             Image {
+                id: cover
+
                 anchors.fill: parent
                 source: root.artSource
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 mipmap: true
+            }
+
+            Loader {
+                anchors.fill: parent
+                active: root.artMissing
+
+                sourceComponent: Rectangle {
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Qt.lighter(Theme.cardBase, 1.5) }
+                        GradientStop { position: 1.0; color: Theme.cardBase }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        width: parent.width - Theme.dp(24) * 2
+                        text: root.game ? root.game.title : ""
+                        color: Theme.text
+                        font.family: Theme.sans
+                        font.weight: Font.DemiBold
+                        font.pixelSize: Math.max(Theme.dp(13), parent.width * 0.1)
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 5
+                        elide: Text.ElideRight
+                    }
+                }
             }
         }
 

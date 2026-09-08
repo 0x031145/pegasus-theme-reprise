@@ -155,8 +155,8 @@ FocusScope {
 
     BackgroundStage {
         anchors.fill: parent
-        source: root.focusedGame ? root.focusedGame.assets.background : ""
-        blurRadius: root.activePage ? root.activePage.backdropBlur : 18
+        game: root.focusedGame
+        blurRadius: art.cropped ? 56 : (root.activePage ? root.activePage.backdropBlur : 18)
         opacity: (root.launching || root.detailOpen || root.pageOwnsBackdrop) ? 0.0 : 1.0
         visible: opacity > 0.01
 
@@ -207,8 +207,8 @@ FocusScope {
 
         BackgroundStage {
             anchors.fill: parent
-            source: root.focusedGame ? root.focusedGame.assets.background : ""
-            blurRadius: 0
+            game: root.focusedGame
+            blurRadius: art.cropped ? 56 : 0
             zoomEnabled: false
             overscan: 1.06
         }
