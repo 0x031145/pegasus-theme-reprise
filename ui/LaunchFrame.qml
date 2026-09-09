@@ -79,16 +79,50 @@ Item {
         }
 
         // Full width, letterboxed over the blur: SteamGridDB heroes are 3:1.
-        Image {
-            id: hero
+        // The band's edges are feathered rather than cut, because a hard one
+        // crawls pixel by pixel under the scale the launch animates.
+        Item {
+            id: heroBand
 
             anchors.fill: parent
-            source: frame.heroSource
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            cache: true
-            mipmap: true
-            visible: status === Image.Ready
+            visible: hero.status === Image.Ready
+
+            readonly property real bandHeight: hero.paintedHeight
+            readonly property bool letterboxed: bandHeight > 0 && bandHeight < height - 1
+
+            layer.enabled: letterboxed
+            layer.smooth: true
+            layer.effect: OpacityMask { maskSource: heroMask }
+
+            Image {
+                id: hero
+
+                anchors.fill: parent
+                source: frame.heroSource
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                cache: true
+                mipmap: true
+            }
+        }
+
+        Rectangle {
+            id: heroMask
+
+            // OpacityMask stretches the mask over the whole layer.
+            readonly property real feather: 0.18
+            readonly property real band: heroBand.height > 0 ? heroBand.bandHeight / heroBand.height : 1.0
+            readonly property real edge: (1.0 - band) / 2
+            readonly property real fade: feather * band
+
+            anchors.fill: parent
+            visible: false
+            gradient: Gradient {
+                GradientStop { position: heroMask.edge; color: Qt.rgba(1, 1, 1, 0) }
+                GradientStop { position: heroMask.edge + heroMask.fade; color: "white" }
+                GradientStop { position: 1.0 - heroMask.edge - heroMask.fade; color: "white" }
+                GradientStop { position: 1.0 - heroMask.edge; color: Qt.rgba(1, 1, 1, 0) }
+            }
         }
 
         Item {
