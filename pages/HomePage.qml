@@ -1,5 +1,4 @@
 import QtQuick 2.15
-import SortFilterProxyModel 0.2
 import "../core"
 import "../sound"
 import "../core/Format.js" as Format
@@ -17,12 +16,14 @@ FocusScope {
     signal launchRequested(var game)
     signal menuRequested(bool moved)
 
-    readonly property int railFloor: 5
-    readonly property bool standingIn: recent.count < railFloor
-    readonly property var railModel: standingIn ? newest : recent
+    // The rail holds every played game, topped up with unplayed ones to this many.
+    readonly property int railFill: 12
+    property var railGames: []
+    property int playedCount: 0
+    readonly property bool standingIn: playedCount === 0
 
-    readonly property var currentGame: railModel.count > 0 && rail.currentIndex >= 0
-                                       ? railModel.get(rail.currentIndex).modelData : null
+    readonly property var currentGame: rail.currentIndex >= 0 && rail.currentIndex < railGames.length
+                                       ? railGames[rail.currentIndex] : null
     // The shell paints the hero art behind this band, and stands its blurred stage down.
     readonly property bool ownsBackdrop: true
     readonly property real backdropBlur: 0
@@ -40,7 +41,7 @@ FocusScope {
     // The Library tile sits past the last card. The rail's index stays where it
     // was, so the hero art behind the Library hero is the last game's.
     property bool tileSelected: false
-    readonly property int focusIndex: tileSelected ? railModel.count : rail.currentIndex
+    readonly property int focusIndex: tileSelected ? railGames.length : rail.currentIndex
 
     readonly property var hints: {
         var out = [];
@@ -153,7 +154,10 @@ FocusScope {
         return true;
     }
 
-    Component.onCompleted: refreshLibraryStats()
+    Component.onCompleted: {
+        refreshLibraryStats();
+        refreshRail();
+    }
 
     onTileSelectedChanged: {
         if (tileSelected)
@@ -171,26 +175,53 @@ FocusScope {
         }
     }
 
-    SortFilterProxyModel {
-        id: recent
-        sourceModel: api.allGames
-        // An unplayed game has no lastPlayed, which sorts to the top descending.
-        filters: ValueFilter { roleName: "playCount"; value: 0; inverted: true }
-        sorters: RoleSorter { roleName: "lastPlayed"; sortOrder: Qt.DescendingOrder }
+    Connections {
+        target: api.allGames
+        function onCountChanged() { page.refreshRail(); }
     }
 
-    // Pegasus exposes no date added; releaseYear is the closest "what is new".
-    SortFilterProxyModel {
-        id: byRelease
-        sourceModel: page.standingIn ? api.allGames : null
-        sorters: RoleSorter { roleName: "releaseYear"; sortOrder: Qt.DescendingOrder }
+    // Play time changes while a game runs; Pegasus is back in front once it ends.
+    Connections {
+        target: Qt.application
+        function onStateChanged() {
+            if (Qt.application.state === Qt.ApplicationActive)
+                page.refreshRail();
+        }
     }
 
-    // IndexFilter reads the source row, so the sort has to be its own proxy.
-    SortFilterProxyModel {
-        id: newest
-        sourceModel: byRelease
-        filters: IndexFilter { maximumIndex: 11 }
+    // A plain list, rebuilt when the games or their play times change, rather than
+    // a live sorted proxy: a re-sort while the cards are still being built (play
+    // times load after the games) left the rail without its current card.
+    function rankRail() {
+        var playedGames = [];
+        var unplayed = [];
+        for (var i = 0; i < api.allGames.count; i++) {
+            var game = api.allGames.get(i);
+            (game.playCount > 0 ? playedGames : unplayed).push(game);
+        }
+        // The most played first, equal play time by the last played.
+        playedGames.sort(function(a, b) {
+            return (b.playTime - a.playTime) || (b.lastPlayed - a.lastPlayed);
+        });
+        // Pegasus exposes no date added; releaseYear is the closest "what is new".
+        unplayed.sort(function(a, b) { return b.releaseYear - a.releaseYear; });
+        return playedGames.concat(unplayed.slice(0, Math.max(0, railFill - playedGames.length)));
+    }
+
+    function refreshRail() {
+        var next = rankRail();
+        var unchanged = next.length === railGames.length && next.every(function(game, i) {
+            return game === railGames[i];
+        });
+        playedCount = next.filter(function(game) { return game.playCount > 0; }).length;
+        if (unchanged)
+            return;
+        // The selection stays on its game wherever the game moved to.
+        var keep = currentGame;
+        railGames = next;
+        var at = keep ? next.indexOf(keep) : -1;
+        rail.currentIndex = at >= 0 ? at : (next.length > 0 ? 0 : -1);
+        rail.slideToCurrent();
     }
 
     Repeater {
@@ -202,7 +233,7 @@ FocusScope {
             // decode in flight handed to another slot.
             readonly property int base: rail.currentIndex - 2
             readonly property int at: base + (((index - base) % 5) + 5) % 5
-            source: at >= 0 && at < page.railModel.count ? page.railModel.get(at).modelData.assets.logo : ""
+            source: at >= 0 && at < page.railGames.length ? page.railGames[at].assets.logo : ""
             asynchronous: true
             visible: false
             // Must match HeroLogo's: sourceSize is part of the cache key.
@@ -401,7 +432,7 @@ FocusScope {
             anchors.leftMargin: Theme.dp(90)
             size: Theme.dp(15)
             visible: page.standingIn
-            text: "FROM YOUR LIBRARY · RECENTLY PLAYED GOES HERE"
+            text: "FROM YOUR LIBRARY · MOST PLAYED GOES HERE"
         }
 
         ListView {
@@ -421,7 +452,7 @@ FocusScope {
 
             focus: true
             orientation: ListView.Horizontal
-            model: page.railModel
+            model: page.railGames
             spacing: page.railGap
             interactive: false
             // interactive:false would otherwise take arrow-key navigation with it.
@@ -477,11 +508,14 @@ FocusScope {
                 var index = page.tileSelected ? count : currentIndex;
                 var target = index * pitch - page.spread - width * 0.25;
                 var maxX = Math.max(0, contentWidth - width);
-                contentX = Math.max(0, Math.min(target, maxX));
+                // Rows the model moves to the front are laid out left of the old
+                // first card, so the content starts at originX, not at 0.
+                contentX = originX + Math.max(0, Math.min(target, maxX));
             }
 
             onCurrentIndexChanged: slideToCurrent()
             onWidthChanged: slideToCurrent()
+            onOriginXChanged: slideToCurrent()
             onCountChanged: {
                 // The games can arrive after the view: start on the first, not on nothing.
                 if (count > 0 && currentIndex < 0)
@@ -538,8 +572,8 @@ FocusScope {
                     x: (parent.width - width) / 2
                        + (tile.delta === 0 ? 0 : (tile.delta < 0 ? -page.spread : page.spread))
 
-                    game: model
-                    artSource: String(model.assets.tile) !== "" ? model.assets.tile : model.assets.boxFront
+                    game: modelData
+                    artSource: String(modelData.assets.tile) !== "" ? modelData.assets.tile : modelData.assets.boxFront
                     selected: tile.selected
                     selectedScale: 1.0
                     idleScale: page.idleScale
