@@ -9,6 +9,8 @@ Item {
     property bool showSortIcon: false
     property bool focused: false
 
+    signal clicked()
+
     implicitHeight: Theme.dp(45)
     implicitWidth: body.width + Theme.dp(48)
 
@@ -28,6 +30,12 @@ Item {
         anchors.fill: parent
         active: root.focused
         sourceComponent: FocusRing { cornerRadius: root.height / 2 }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
     }
 
     Row {

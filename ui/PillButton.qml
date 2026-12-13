@@ -11,6 +11,8 @@ Rectangle {
     property bool focused: false
     property bool dimmed: false
 
+    signal clicked()
+
     readonly property color ink: root.ghost ? Theme.text : Theme.onLight
 
     height: Theme.dp(78)
@@ -37,6 +39,12 @@ Rectangle {
             cornerRadius: root.radius
             gapWidth: Theme.dp(6)
         }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
     }
 
     Row {

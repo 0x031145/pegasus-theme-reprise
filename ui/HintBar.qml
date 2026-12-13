@@ -9,6 +9,9 @@ Item {
     property bool showClock: false
     property real sideMargin: Theme.dp(Theme.edgeMargin)
 
+    // The B hint is a button for the mouse; the others name what is already clickable.
+    signal backClicked()
+
     implicitHeight: Theme.dp(Theme.hintBarHeight)
 
     Row {
@@ -20,20 +23,34 @@ Item {
         Repeater {
             model: root.hints
 
-            Row {
-                spacing: Theme.dp(12)
+            Item {
+                width: hint.width
+                height: hint.height
 
-                ButtonGlyph {
-                    glyph: modelData.glyph
-                    anchors.verticalCenter: parent.verticalCenter
+                Row {
+                    id: hint
+                    spacing: Theme.dp(12)
+
+                    ButtonGlyph {
+                        glyph: modelData.glyph
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Text {
+                        text: modelData.label
+                        color: Theme.textHint
+                        font.family: Theme.sans
+                        font.pixelSize: Theme.dp(21)
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
                 }
 
-                Text {
-                    text: modelData.label
-                    color: Theme.textHint
-                    font.family: Theme.sans
-                    font.pixelSize: Theme.dp(21)
-                    anchors.verticalCenter: parent.verticalCenter
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -Theme.dp(10)
+                    enabled: modelData.glyph === "B"
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.backClicked()
                 }
             }
         }

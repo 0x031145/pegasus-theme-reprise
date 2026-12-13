@@ -8,6 +8,8 @@ Item {
     signal charEntered(string value)
     signal backspaced()
     signal cleared()
+    // A key was clicked: the keyboard takes over from wherever the d-pad was.
+    signal engaged()
 
     property real keyHeight: Theme.dp(58)
     property real keyGap: Theme.dp(10)
@@ -115,6 +117,18 @@ Item {
                             border.width: Theme.dp(4)
                             border.color: "#ffffff"
                             antialiasing: true
+                        }
+
+                        // No double click here: two quick clicks type the letter twice.
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                keyboard.engaged();
+                                keyboard.rowIndex = rowNo;
+                                keyboard.colIndex = index;
+                                keyboard.press();
+                            }
                         }
 
                         Text {

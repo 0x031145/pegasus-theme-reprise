@@ -10,6 +10,10 @@ GridView {
     // While the selection is inactive another group owns the d-pad; keys fall through.
     property bool selectionActive: true
     property bool escapesLeft: false
+
+    signal coverClicked(int index)
+    signal coverMenuClicked(int index)
+
     readonly property real coverWidth: cellWidth - gap
     readonly property Item focusedArtItem: currentItem ? currentItem.artItem : null
     // Room inside the clip for the focused cover's ring and its 5% growth; callers
@@ -64,6 +68,20 @@ GridView {
             return;
         contentY = from;
         scroller.from = from;
+        scroller.to = to;
+        scroller.start();
+    }
+
+    // The wheel scrolls the view and leaves the selection where it is.
+    function scrollRows(step) {
+        var minY = -topMargin;
+        var maxY = Math.max(minY, contentHeight - height + bottomMargin);
+        var from = scroller.running ? scroller.to : contentY;
+        var to = Math.max(minY, Math.min(from + step * cellHeight, maxY));
+        if (Math.abs(to - from) < 0.5)
+            return;
+        scroller.stop();
+        scroller.from = contentY;
         scroller.to = to;
         scroller.start();
     }
@@ -128,6 +146,12 @@ GridView {
             game: model
             selected: cell.selected
             ringOpacity: grid.selectionActive ? 1.0 : Theme.ringIdle
+        }
+
+        ClickArea {
+            anchors.fill: cover
+            onLeftClicked: grid.coverClicked(index)
+            onRightClicked: grid.coverMenuClicked(index)
         }
     }
 }

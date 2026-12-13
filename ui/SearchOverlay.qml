@@ -16,6 +16,8 @@ FocusScope {
     property bool resultsFocused: false
 
     signal closeRequested()
+    signal launchRequested(var game)
+    signal menuRequested(bool moved)
 
     readonly property bool typing: !resultsFocused
     // Read by tools/shot: with the keyboard up, A types instead of launching.
@@ -70,6 +72,17 @@ FocusScope {
         results.currentIndex = next;
     }
 
+    // A click picks the result; true when that moved the selection.
+    function pickResult(index) {
+        var moved = !resultsFocused || results.currentIndex !== index;
+        if (moved) {
+            Sound.tick();
+            resultsFocused = true;
+            results.currentIndex = index;
+        }
+        return moved;
+    }
+
     function kbMove(dRow, dCol) {
         keyboard.move(dRow, dCol) ? Sound.kbtick() : Sound.edge();
     }
@@ -119,6 +132,20 @@ FocusScope {
     }
 
     Keys.onPressed: {
+        // A real keyboard types into the field directly. Its Backspace deletes here,
+        // although it is bound to Back; a gamepad sends no text, so it is unaffected.
+        if (overlay.typing && event.key === Qt.Key_Backspace) {
+            event.accepted = true;
+            Sound.backspace();
+            overlay.query = overlay.query.slice(0, -1);
+            return;
+        }
+        if (overlay.typing && /^[a-z0-9 ]$/i.test(event.text)) {
+            event.accepted = true;
+            Sound.type();
+            overlay.query += event.text.toLowerCase();
+            return;
+        }
         if (api.keys.isCancel(event)) {
             event.accepted = true;
             if (event.isAutoRepeat)
@@ -156,6 +183,18 @@ FocusScope {
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.durView; easing.type: Easing.OutCubic }
+        }
+
+        // The page behind stays out of reach; a click on the empty backdrop closes search.
+        MouseArea {
+            anchors.fill: parent
+            enabled: overlay.open
+            acceptedButtons: Qt.AllButtons
+            onClicked: {
+                Sound.cancel();
+                overlay.closeRequested();
+            }
+            onWheel: function(wheel) { wheel.accepted = true; }
         }
     }
 
@@ -254,6 +293,27 @@ FocusScope {
                         elide: Text.ElideRight
                     }
                 }
+
+                ClickArea {
+                    anchors.fill: parent
+                    enabled: overlay.open
+                    onLeftClicked: {
+                        if (!overlay.pickResult(index))
+                            overlay.launchRequested(overlay.currentGame);
+                    }
+                    onRightClicked: overlay.menuRequested(overlay.pickResult(index))
+                }
+            }
+        }
+
+        WheelSteps {
+            anchors.fill: parent
+            enabled: overlay.open && matches.count > 0
+            onStepped: {
+                if (overlay.typing)
+                    overlay.toResults();
+                else
+                    overlay.moveResult(step);
             }
         }
     }
@@ -277,6 +337,12 @@ FocusScope {
             color: Qt.rgba(0.071, 0.075, 0.094, 1.0)
             border.width: 1
             border.color: Theme.surfaceBorder
+
+            // A click on the sheet between the keys is not a click on the backdrop.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+            }
         }
 
         Item {
@@ -390,6 +456,7 @@ FocusScope {
                 NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic }
             }
 
+            onEngaged: overlay.resultsFocused = false
             onCharEntered: {
                 Sound.type();
                 overlay.query += value;

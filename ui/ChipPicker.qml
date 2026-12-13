@@ -140,6 +140,14 @@ FocusScope {
             color: "#121318"
             border.width: 1
             border.color: Theme.surfaceBorder
+
+            // The padding is part of the list: a click there must not close it.
+            MouseArea {
+                anchors.fill: parent
+                enabled: picker.open
+                acceptedButtons: Qt.AllButtons
+                onWheel: function(wheel) { wheel.accepted = true; }
+            }
         }
 
         ListView {
@@ -219,7 +227,27 @@ FocusScope {
                     font.weight: Font.Medium
                     font.pixelSize: Theme.dp(22)
                 }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: picker.open
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onEntered: {
+                        if (picker.index !== index) {
+                            picker.index = index;
+                            Sound.tick();
+                        }
+                    }
+                    onClicked: picker.chosen(index)
+                }
             }
+        }
+
+        WheelSteps {
+            anchors.fill: parent
+            enabled: picker.open
+            onStepped: picker.step(step)
         }
     }
 }

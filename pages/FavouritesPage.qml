@@ -11,6 +11,9 @@ FocusScope {
     focus: true
 
     signal chromeRequested()
+    signal focusRequested()
+    signal launchRequested(var game)
+    signal menuRequested(bool moved)
 
     readonly property var currentGame: row.currentIndex >= 0 && favourites.count > 0
                                        ? favourites.get(row.currentIndex).modelData : null
@@ -52,6 +55,28 @@ FocusScope {
     function leave() {
         if (pinned.length > 0)
             pinned = [];
+    }
+
+    function stepRow(step) {
+        var next = row.currentIndex + step;
+        if (next < 0 || next >= row.count) {
+            Sound.edge();
+            return;
+        }
+        row.currentIndex = next;
+        Sound.tick();
+    }
+
+    // A click picks the card; true when that moved the selection.
+    function pickCard(index) {
+        page.focusRequested();
+        row.forceActiveFocus();
+        var moved = row.currentIndex !== index;
+        if (moved) {
+            row.currentIndex = index;
+            Sound.tick();
+        }
+        return moved;
     }
 
     SortFilterProxyModel {
@@ -225,17 +250,19 @@ FocusScope {
                     font.pixelSize: Theme.dp(21)
                 }
             }
+
+            ClickArea {
+                anchors.fill: parent
+                onLeftClicked: {
+                    if (!page.pickCard(index))
+                        page.launchRequested(page.currentGame);
+                }
+                onRightClicked: page.menuRequested(page.pickCard(index))
+            }
         }
 
-        // Left unaccepted so the view's own navigation still moves the index.
-        Keys.onLeftPressed: {
-            event.accepted = false;
-            row.currentIndex > 0 ? Sound.tick() : Sound.edge();
-        }
-        Keys.onRightPressed: {
-            event.accepted = false;
-            row.currentIndex < row.count - 1 ? Sound.tick() : Sound.edge();
-        }
+        Keys.onLeftPressed: page.stepRow(-1)
+        Keys.onRightPressed: page.stepRow(1)
         Keys.onUpPressed: page.chromeRequested()
         Keys.onDownPressed: Sound.edge()
 
@@ -247,6 +274,16 @@ FocusScope {
                 page.toggleFavourite();
                 return;
             }
+        }
+    }
+
+    WheelSteps {
+        anchors.fill: parent
+        enabled: favourites.count > 0
+        onStepped: {
+            page.focusRequested();
+            row.forceActiveFocus();
+            page.stepRow(step);
         }
     }
 }

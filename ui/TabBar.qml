@@ -14,6 +14,7 @@ FocusScope {
     readonly property bool onSearch: index === searchIndex
 
     signal tabRequested(int index)
+    signal tabClicked(int index)
     signal searchRequested()
     signal entered()
     signal dismissed()
@@ -157,6 +158,13 @@ FocusScope {
                 Behavior on color {
                     ColorAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
                 }
+
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -Theme.dp(14)
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.tabClicked(index)
+                }
             }
         }
     }
@@ -236,6 +244,13 @@ FocusScope {
                 ctx.moveTo(16.5 * s, 16.5 * s);
                 ctx.lineTo(21 * s, 21 * s);
                 ctx.stroke();
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -Theme.dp(14)
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.searchRequested()
             }
         }
 

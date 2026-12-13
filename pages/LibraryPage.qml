@@ -10,6 +10,9 @@ FocusScope {
     focus: true
 
     signal chromeRequested()
+    signal focusRequested()
+    signal launchRequested(var game)
+    signal menuRequested(bool moved)
 
     readonly property var currentGame: grid.currentIndex >= 0 && sorted.count > 0
                                        ? sorted.get(grid.currentIndex).modelData : null
@@ -66,8 +69,47 @@ FocusScope {
         picker.hide();
     }
 
+    // Called by the shell for the mouse's Back: B within the page, true when it was used.
+    function back() {
+        if (picker.open) {
+            Sound.cancel();
+            picker.dismissed();
+            return true;
+        }
+        if (chipBar.activeFocus) {
+            Sound.cancel();
+            grid.forceActiveFocus();
+            return true;
+        }
+        return false;
+    }
+
+    // A click picks the cover; true when that moved the selection.
+    function pickCover(index) {
+        page.focusRequested();
+        grid.forceActiveFocus();
+        var moved = grid.currentIndex !== index;
+        if (moved)
+            grid.moveCurrent(index);
+        return moved;
+    }
+
+    function clickChip(which) {
+        page.focusRequested();
+        if (picker.open && chipBar.index === which) {
+            page.back();
+            return;
+        }
+        picker.hide();
+        chipBar.index = which;
+        chipBar.forceActiveFocus();
+        chipBar.openPicker();
+        page.mouseOpened = true;
+    }
+
     readonly property var sortNames: ["Last played", "Title", "Playtime", "Released"]
     property int sortMode: 0
+    property bool mouseOpened: false
     property int collectionIndex: 0
 
     readonly property var activeSource: collectionIndex === 0
@@ -179,6 +221,7 @@ FocusScope {
 
             function openPicker() {
                 Sound.panel();
+                page.mouseOpened = false;
                 if (index === 0)
                     picker.show(collectionChip, page.collectionOptions(), page.collectionIndex);
                 else
@@ -194,6 +237,7 @@ FocusScope {
                     label: page.collectionLabel
                     trailing: sorted.count.toString()
                     focused: chipBar.activeFocus && chipBar.index === 0
+                    onClicked: page.clickChip(0)
                 }
 
                 Chip {
@@ -201,6 +245,7 @@ FocusScope {
                     label: page.sortNames[page.sortMode]
                     showSortIcon: true
                     focused: chipBar.activeFocus && chipBar.index === 1
+                    onClicked: page.clickChip(1)
                 }
             }
 
@@ -208,8 +253,7 @@ FocusScope {
                 id: picker
 
                 onChosen: {
-                    picker.hide();
-                    chipBar.forceActiveFocus();
+                    picker.close();
                     if (chipBar.index === 0) {
                         page.collectionIndex = index;
                         Sound.collection();
@@ -218,9 +262,16 @@ FocusScope {
                         Sound.sort();
                     }
                 }
-                onDismissed: {
+                onDismissed: picker.close()
+
+                // A list the mouse opened hands focus back to the grid, not the chips.
+                function close() {
                     picker.hide();
-                    chipBar.forceActiveFocus();
+                    if (page.mouseOpened)
+                        grid.forceActiveFocus();
+                    else
+                        chipBar.forceActiveFocus();
+                    page.mouseOpened = false;
                 }
             }
 
@@ -268,6 +319,12 @@ FocusScope {
         cellWidth: page.cellWidth
         selectionActive: !chipBar.activeFocus
 
+        onCoverClicked: {
+            if (!page.pickCover(index))
+                page.launchRequested(page.currentGame);
+        }
+        onCoverMenuClicked: page.menuRequested(page.pickCover(index))
+
         Keys.onPressed: {
             if (event.isAutoRepeat)
                 return;
@@ -298,6 +355,22 @@ FocusScope {
                 return;
             }
         }
+    }
+
+    WheelSteps {
+        anchors.fill: grid
+        onStepped: grid.scrollRows(step)
+    }
+
+    // While a list is open, a click anywhere else closes it and does nothing more.
+    MouseArea {
+        anchors.fill: parent
+        // Under the header, which holds the chips and the list itself.
+        z: 1
+        enabled: picker.open
+        acceptedButtons: Qt.AllButtons
+        onClicked: page.back()
+        onWheel: function(wheel) { wheel.accepted = true; }
     }
 
     Keys.onUpPressed: {

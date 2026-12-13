@@ -149,6 +149,29 @@ FocusScope {
         shotIndex = next;
     }
 
+    function openShot(index) {
+        Sound.enter();
+        section = 2;
+        shotIndex = index;
+        lightbox = true;
+    }
+
+    // B, the mouse's Back button, a right click or the B hint.
+    function back() {
+        if (lightbox) {
+            Sound.cancel();
+            lightbox = false;
+            return;
+        }
+        closeRequested();
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: page.back()
+    }
+
     Flickable {
         id: flick
 
@@ -252,6 +275,7 @@ FocusScope {
                         label: page.game && page.game.playTime > 0 ? "Continue" : "Play"
                         focused: actions.active && page.actionIndex === 0
                         dimmed: actions.active && page.actionIndex !== 0
+                        onClicked: page.launchRequested(page.game)
                     }
 
                     Rectangle {
@@ -311,6 +335,15 @@ FocusScope {
                                     ctx.fill();
                                 else
                                     ctx.stroke();
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (page.game)
+                                    page.toggleFavourite();
                             }
                         }
                     }
@@ -489,6 +522,12 @@ FocusScope {
                                     gapWidth: Theme.dp(4)
                                 }
                             }
+
+                            MouseArea {
+                                anchors.fill: shotCard
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: page.openShot(index)
+                            }
                         }
                     }
                 }
@@ -518,6 +557,12 @@ FocusScope {
         sideMargin: page.sideMargin
         showClock: true
         hints: page.hints
+        onBackClicked: page.back()
+    }
+
+    WheelSteps {
+        anchors.fill: parent
+        onStepped: page.stepSound(step > 0 ? page.stepDown() : page.stepUp())
     }
 
     Rectangle {
@@ -530,6 +575,20 @@ FocusScope {
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+        }
+
+        // Any click closes the viewer; the wheel pages through the shots.
+        MouseArea {
+            anchors.fill: parent
+            enabled: page.lightbox
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: page.back()
+        }
+
+        WheelSteps {
+            anchors.fill: parent
+            enabled: page.lightbox
+            onStepped: page.stepShot(step)
         }
 
         Item {

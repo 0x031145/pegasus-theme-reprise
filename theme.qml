@@ -117,16 +117,64 @@ FocusScope {
         Sound.favourite(game.favorite);
     }
 
+    // The game menu for whatever has focus, beside its cover.
+    function openFocusedMenu() {
+        var p = root.focusTarget;
+        if (!p || !p.menuAnchor)
+            return false;
+        root.openMenu(p.currentGame, p.menuAnchor);
+        return true;
+    }
+
+    // A right click; when it moved the selection the view is still sliding, and
+    // the menu takes the cover's place once, at show(), so it waits for the slide.
+    function requestMenu(moved) {
+        if (launching || menuOpen)
+            return;
+        if (moved)
+            menuDelay.restart();
+        else
+            openFocusedMenu();
+    }
+
+    readonly property Timer menuDelay: Timer {
+        interval: Theme.durView
+        onTriggered: root.openFocusedMenu()
+    }
+
+    // The mouse's way back, from its Back button or the B hint: what B does wherever focus is.
+    function goBack() {
+        if (launching)
+            return;
+        if (menuOpen) {
+            Sound.cancel();
+            contextMenu.hide();
+        } else if (detailOpen) {
+            if (detailLoader.item)
+                detailLoader.item.back();
+        } else if (searchOpen) {
+            Sound.cancel();
+            closeSearch();
+        } else if (focusOwner === "chrome") {
+            Sound.cancel();
+            focusPage();
+        } else if (activePage && activePage.back && activePage.back()) {
+            return;
+        } else if (tabIndex !== 0) {
+            Sound.cancel();
+            goToTab(0);
+        } else {
+            Sound.edge();
+        }
+    }
+
     // A launches on release; a hold this long opens the game menu instead.
     property bool acceptHeld: false
     readonly property Timer holdTimer: Timer {
         interval: 450
         onTriggered: {
-            var p = root.focusTarget;
-            if (!p || !p.menuAnchor)
-                return;
-            root.acceptHeld = false;
-            root.openMenu(p.currentGame, p.menuAnchor);
+            if (root.openFocusedMenu())
+                root.acceptHeld = false;
         }
     }
 
@@ -299,6 +347,12 @@ FocusScope {
             focus: root.focusOwner === "chrome"
 
             onTabRequested: root.goToTab(index)
+            onTabClicked: {
+                if (index !== root.tabIndex)
+                    Sound.space();
+                root.goToTab(index);
+                root.focusPage();
+            }
             onSearchRequested: root.openSearch()
             onEntered: root.focusPage()
             onDismissed: root.focusPage()
@@ -362,6 +416,9 @@ FocusScope {
                             root.goToTab(index);
                         }
                         function onChromeRequested() { root.focusChrome(); }
+                        function onFocusRequested() { root.focusPage(); }
+                        function onLaunchRequested(game) { root.launchGame(game); }
+                        function onMenuRequested(moved) { root.requestMenu(moved); }
                     }
                 }
             }
@@ -375,6 +432,7 @@ FocusScope {
             hints: root.menuOpen ? contextMenu.hints
                  : root.focusOwner === "chrome" ? tabBar.hints
                  : (root.focusTarget ? root.focusTarget.hints : [])
+            onBackClicked: root.goBack()
         }
     }
 
@@ -410,6 +468,8 @@ FocusScope {
             target: searchLoader.item
             ignoreUnknownSignals: true
             function onCloseRequested() { root.closeSearch(); }
+            function onLaunchRequested(game) { root.launchGame(game); }
+            function onMenuRequested(moved) { root.requestMenu(moved); }
         }
     }
 
@@ -451,6 +511,13 @@ FocusScope {
                 easing.type: root.launching ? Easing.InOutQuad : Easing.OutCubic
             }
         }
+    }
+
+    // Above the pages and the menu, but it takes only the mouse's Back button.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.BackButton
+        onClicked: root.goBack()
     }
 
     LaunchOverlay {

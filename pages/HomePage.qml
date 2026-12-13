@@ -13,6 +13,9 @@ FocusScope {
     signal detailRequested(var game)
     signal tabRequested(int index)
     signal chromeRequested()
+    signal focusRequested()
+    signal launchRequested(var game)
+    signal menuRequested(bool moved)
 
     readonly property int railFloor: 5
     readonly property bool standingIn: recent.count < railFloor
@@ -88,6 +91,66 @@ FocusScope {
         }
         currentGame.favorite = !currentGame.favorite;
         Sound.favourite(currentGame.favorite);
+    }
+
+    // One step along the rail, the Library tile included: -1 left, +1 right.
+    function stepRail(step) {
+        if (step < 0) {
+            if (tileSelected) {
+                tileSelected = false;
+                Sound.tick();
+            } else if (rail.currentIndex > 0) {
+                rail.currentIndex--;
+                Sound.tick();
+            } else {
+                Sound.edge();
+            }
+            return;
+        }
+        if (tileSelected) {
+            Sound.edge();
+        } else if (rail.currentIndex >= rail.count - 1) {
+            tileSelected = true;
+            Sound.tick();
+        } else {
+            rail.currentIndex++;
+            Sound.tick();
+        }
+    }
+
+    // Called by the shell for the mouse's Back: B within the page, true when it was used.
+    function back() {
+        if (!heroActions.activeFocus)
+            return false;
+        Sound.cancel();
+        rail.forceActiveFocus();
+        return true;
+    }
+
+    function focusRail() {
+        page.focusRequested();
+        rail.forceActiveFocus();
+    }
+
+    // A click picks the card; true when that moved the selection.
+    function pickCard(index) {
+        focusRail();
+        var moved = tileSelected || rail.currentIndex !== index;
+        if (moved) {
+            tileSelected = false;
+            rail.currentIndex = index;
+            Sound.tick();
+        }
+        return moved;
+    }
+
+    function pickTile() {
+        focusRail();
+        if (tileSelected)
+            return false;
+        tileSelected = true;
+        Sound.tick();
+        return true;
     }
 
     Component.onCompleted: refreshLibraryStats()
@@ -258,6 +321,7 @@ FocusScope {
                         label: page.playLabel
                         focused: heroActions.activeFocus && heroActions.index === 0
                         dimmed: heroActions.activeFocus && heroActions.index !== 0
+                        onClicked: page.launchRequested(page.currentGame)
                     }
 
                     PillButton {
@@ -266,6 +330,7 @@ FocusScope {
                         label: "Details"
                         focused: heroActions.activeFocus && heroActions.index === 1
                         dimmed: heroActions.activeFocus && heroActions.index !== 1
+                        onClicked: page.detailRequested(page.currentGame)
                     }
                 }
 
@@ -275,6 +340,7 @@ FocusScope {
                     focused: heroActions.activeFocus && page.tileSelected
                     opacity: page.tileSelected ? 1.0 : 0.0
                     visible: opacity > 0.01
+                    onClicked: page.tabRequested(1)
 
                     Behavior on opacity {
                         NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
@@ -387,6 +453,20 @@ FocusScope {
                     Behavior on x {
                         NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
                     }
+
+                    ClickArea {
+                        // The card as drawn: idle, it is scaled down about its bottom edge.
+                        readonly property real drawn: page.tileSelected ? 1.0 : page.idleScale
+                        x: parent.width * (1 - drawn) / 2
+                        y: parent.height * (1 - drawn)
+                        width: parent.width * drawn
+                        height: parent.height * drawn
+                        acceptedButtons: Qt.LeftButton
+                        onLeftClicked: {
+                            if (!page.pickTile())
+                                page.tabRequested(1);
+                        }
+                    }
                 }
             }
 
@@ -402,31 +482,15 @@ FocusScope {
 
             onCurrentIndexChanged: slideToCurrent()
             onWidthChanged: slideToCurrent()
-            onCountChanged: slideToCurrent()
+            onCountChanged: {
+                // The games can arrive after the view: start on the first, not on nothing.
+                if (count > 0 && currentIndex < 0)
+                    currentIndex = 0;
+                slideToCurrent();
+            }
 
-            // Left unaccepted so the view's own navigation still moves the index.
-            Keys.onLeftPressed: {
-                if (page.tileSelected) {
-                    page.tileSelected = false;
-                    Sound.tick();
-                    return;
-                }
-                event.accepted = false;
-                rail.currentIndex > 0 ? Sound.tick() : Sound.edge();
-            }
-            Keys.onRightPressed: {
-                if (page.tileSelected) {
-                    Sound.edge();
-                    return;
-                }
-                if (rail.currentIndex >= rail.count - 1) {
-                    page.tileSelected = true;
-                    Sound.tick();
-                    return;
-                }
-                event.accepted = false;
-                Sound.tick();
-            }
+            Keys.onLeftPressed: page.stepRail(-1)
+            Keys.onRightPressed: page.stepRail(1)
             Keys.onUpPressed: {
                 Sound.panel();
                 heroActions.forceActiveFocus();
@@ -487,6 +551,20 @@ FocusScope {
                         NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
                     }
                 }
+
+                ClickArea {
+                    // The card as drawn: idle, it is scaled down about its bottom centre.
+                    readonly property real drawn: tile.selected ? 1.0 : page.idleScale
+                    x: tileArt.x + tileArt.width * (1 - drawn) / 2
+                    y: tileArt.y + tileArt.height * (1 - drawn)
+                    width: tileArt.width * drawn
+                    height: tileArt.height * drawn
+                    onLeftClicked: {
+                        if (!page.pickCard(index))
+                            page.launchRequested(page.currentGame);
+                    }
+                    onRightClicked: page.menuRequested(page.pickCard(index))
+                }
             }
         }
 
@@ -515,6 +593,14 @@ FocusScope {
                 GradientStop { position: 0.0; color: Qt.rgba(0.055, 0.059, 0.075, 0.0) }
                 GradientStop { position: 1.0; color: Theme.ground }
             }
+        }
+    }
+
+    WheelSteps {
+        anchors.fill: parent
+        onStepped: {
+            page.focusRail();
+            page.stepRail(step);
         }
     }
 }

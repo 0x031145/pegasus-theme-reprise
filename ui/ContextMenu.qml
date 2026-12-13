@@ -93,6 +93,19 @@ FocusScope {
         Behavior on opacity {
             NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
         }
+
+        // A click beside the menu closes it; nothing under the scrim takes the mouse.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onClicked: {
+                if (!menu.open)
+                    return;
+                Sound.cancel();
+                menu.hide();
+            }
+            onWheel: function(wheel) { wheel.accepted = true; }
+        }
     }
 
     ShaderEffectSource {
@@ -126,6 +139,12 @@ FocusScope {
         opacity: 1.0 - menu.slide
         scale: 1.0 - menu.slide * 0.04
         transformOrigin: menu.onRight ? Item.Left : Item.Right
+
+        // Clicks on the panel's padding must not reach the scrim and close it.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+        }
 
         Column {
             id: rows
@@ -218,6 +237,24 @@ FocusScope {
                         font.weight: row.focused ? Font.DemiBold : Font.Medium
                         font.pixelSize: Theme.dp(25)
                         elide: Text.ElideRight
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: {
+                            if (menu.open && menu.index !== index) {
+                                menu.index = index;
+                                Sound.tick();
+                            }
+                        }
+                        onClicked: {
+                            if (!menu.open)
+                                return;
+                            menu.index = index;
+                            menu.activate();
+                        }
                     }
                 }
             }
