@@ -10,6 +10,8 @@ Item {
     property bool focused: false
 
     signal clicked()
+    // The wheel over the chip: +1 down, -1 up.
+    signal stepped(int step)
 
     implicitHeight: Theme.dp(45)
     implicitWidth: body.width + Theme.dp(48)
@@ -36,6 +38,11 @@ Item {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
+    }
+
+    WheelSteps {
+        anchors.fill: parent
+        onStepped: root.stepped(step)
     }
 
     Row {

@@ -51,6 +51,17 @@ FocusScope {
         Sound.sort();
     }
 
+    // The wheel over a chip changes its value in place; with a list open it moves
+    // the list's highlight instead, as the wheel over the list does.
+    function wheelChip(which, step) {
+        if (picker.open)
+            picker.step(step);
+        else if (which === 0)
+            cycleCollection(step);
+        else
+            cycleSort(step);
+    }
+
     function collectionOptions() {
         var out = [ { label: "All collections", trailing: api.allGames.count.toString() } ];
         for (var i = 0; i < api.collections.count; i++) {
@@ -238,6 +249,7 @@ FocusScope {
                     trailing: sorted.count.toString()
                     focused: chipBar.activeFocus && chipBar.index === 0
                     onClicked: page.clickChip(0)
+                    onStepped: page.wheelChip(0, step)
                 }
 
                 Chip {
@@ -246,6 +258,7 @@ FocusScope {
                     showSortIcon: true
                     focused: chipBar.activeFocus && chipBar.index === 1
                     onClicked: page.clickChip(1)
+                    onStepped: page.wheelChip(1, step)
                 }
             }
 
