@@ -19,6 +19,9 @@ FocusScope {
     // The rail holds every played game, topped up with unplayed ones to this many.
     readonly property int railFill: 12
     property var railGames: []
+    // How the played games are ordered: 0 most played, 1 last played.
+    readonly property var orderNames: ["Most played", "Last played"]
+    property int railOrder: 0
     property int playedCount: 0
     readonly property bool standingIn: playedCount === 0
 
@@ -55,6 +58,7 @@ FocusScope {
         }
         if (heroActions.activeFocus)
             out.push({ glyph: "B", label: "Back to games" });
+        out.push({ glyph: "LT RT", label: "Order" });
         out.push({ glyph: "LB RB", label: "Tabs" });
         out.push({ glyph: "dpad", label: "Navigate" });
         return out;
@@ -156,7 +160,20 @@ FocusScope {
 
     Component.onCompleted: {
         refreshLibraryStats();
+        if (api.memory.has("homeOrder"))
+            railOrder = api.memory.get("homeOrder") % orderNames.length;
         refreshRail();
+    }
+
+    function cycleOrder(step) {
+        railOrder = (railOrder + step + orderNames.length) % orderNames.length;
+        Sound.sort();
+        api.memory.set("homeOrder", railOrder);
+        // A new order starts at its top, not wherever the old selection moved to.
+        tileSelected = false;
+        refreshRail();
+        rail.currentIndex = railGames.length > 0 ? 0 : -1;
+        rail.slideToCurrent();
     }
 
     onTileSelectedChanged: {
@@ -172,6 +189,20 @@ FocusScope {
         if (api.keys.isFilters(event)) {
             event.accepted = true;
             toggleFavourite();
+            return;
+        }
+        // Pegasus turns every trigger axis sample into a fresh press, so a
+        // squeeze arrives as a burst of them and only its release is single.
+        if (api.keys.isPageUp(event) || api.keys.isPageDown(event))
+            event.accepted = true;
+    }
+
+    Keys.onReleased: {
+        if (event.isAutoRepeat)
+            return;
+        if (api.keys.isPageUp(event) || api.keys.isPageDown(event)) {
+            event.accepted = true;
+            cycleOrder(api.keys.isPageUp(event) ? -1 : 1);
         }
     }
 
@@ -199,10 +230,13 @@ FocusScope {
             var game = api.allGames.get(i);
             (game.playCount > 0 ? playedGames : unplayed).push(game);
         }
-        // The most played first, equal play time by the last played.
-        playedGames.sort(function(a, b) {
-            return (b.playTime - a.playTime) || (b.lastPlayed - a.lastPlayed);
-        });
+        // Most played: by play time, ties by the last played. Last played: the
+        // other way round.
+        var byTime = function(a, b) { return b.playTime - a.playTime; };
+        var byLast = function(a, b) { return b.lastPlayed - a.lastPlayed; };
+        var first = railOrder === 0 ? byTime : byLast;
+        var second = railOrder === 0 ? byLast : byTime;
+        playedGames.sort(function(a, b) { return first(a, b) || second(a, b); });
         // Pegasus exposes no date added; releaseYear is the closest "what is new".
         unplayed.sort(function(a, b) { return b.releaseYear - a.releaseYear; });
         return playedGames.concat(unplayed.slice(0, Math.max(0, railFill - playedGames.length)));
@@ -242,6 +276,16 @@ FocusScope {
         }
     }
 
+    // Under everything else, so the order chip's own wheel comes first over it;
+    // nothing else on the page takes the wheel, so elsewhere it reaches this.
+    WheelSteps {
+        anchors.fill: parent
+        onStepped: {
+            page.focusRail();
+            page.stepRail(step);
+        }
+    }
+
     Item {
         id: band
 
@@ -249,6 +293,19 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         height: page.bandHeight
+
+        // Level with the hero buttons: the pills are 78 high, the chip 45.
+        Chip {
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.dp(90)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.dp(56) + Theme.dp(78 - 45) / 2
+            label: page.orderNames[page.railOrder]
+            baseColor: Qt.rgba(0.055, 0.059, 0.075, 0.6)
+            showSortIcon: true
+            onClicked: page.cycleOrder(1)
+            onStepped: page.cycleOrder(step)
+        }
 
         Item {
             anchors.left: parent.left
@@ -432,7 +489,7 @@ FocusScope {
             anchors.leftMargin: Theme.dp(90)
             size: Theme.dp(15)
             visible: page.standingIn
-            text: "FROM YOUR LIBRARY · MOST PLAYED GOES HERE"
+            text: "FROM YOUR LIBRARY · " + page.orderNames[page.railOrder].toUpperCase() + " GOES HERE"
         }
 
         ListView {
@@ -627,14 +684,6 @@ FocusScope {
                 GradientStop { position: 0.0; color: Qt.rgba(0.055, 0.059, 0.075, 0.0) }
                 GradientStop { position: 1.0; color: Theme.ground }
             }
-        }
-    }
-
-    WheelSteps {
-        anchors.fill: parent
-        onStepped: {
-            page.focusRail();
-            page.stepRail(step);
         }
     }
 }

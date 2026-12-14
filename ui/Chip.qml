@@ -8,6 +8,8 @@ Item {
     property string trailing: ""
     property bool showSortIcon: false
     property bool focused: false
+    // Over bright art the glassy default washes out; a darker one keeps the label legible.
+    property color baseColor: Theme.surface
 
     signal clicked()
     // The wheel over the chip: +1 down, -1 up.
@@ -19,7 +21,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.focused ? Qt.rgba(1, 1, 1, 0.16) : Theme.surface
+        color: root.focused ? Qt.rgba(1, 1, 1, 0.16) : root.baseColor
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.14)
 
