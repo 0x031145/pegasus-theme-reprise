@@ -118,7 +118,7 @@ FocusScope {
         page.mouseOpened = true;
     }
 
-    readonly property var sortNames: ["Last played", "Title", "Playtime", "Released"]
+    readonly property var sortNames: ["Last played", "Title", "Playtime", "Released", "Added"]
     property int sortMode: 0
     property bool mouseOpened: false
     property int collectionIndex: 0
@@ -171,6 +171,16 @@ FocusScope {
                 roleName: "releaseYear"
                 sortOrder: Qt.DescendingOrder
                 enabled: page.sortMode === 3
+            },
+            // Pegasus has no date added; metadata files carry it as an
+            // ISO 8601 `x-added:` line. Games without one sort last.
+            ExpressionSorter {
+                expression: {
+                    return (modelLeft.modelData.extra.added || "")
+                         < (modelRight.modelData.extra.added || "");
+                }
+                sortOrder: Qt.DescendingOrder
+                enabled: page.sortMode === 4
             }
         ]
     }
